@@ -1,0 +1,48 @@
+{
+  "name": "finance-tracker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open-source personal finance tracker — monorepo with web, API, and iOS apps.",
+  "keywords": [
+    "finance",
+    "tracker",
+    "budgeting",
+    "transactions",
+    "monorepo",
+    "open-source"
+  ],
+  "homepage": "https://github.com/aryatripm/finance-tracker#readme",
+  "bugs": {
+    "url": "https://github.com/aryatripm/finance-tracker/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aryatripm/finance-tracker.git"
+  },
+  "license": "MIT",
+  "author": "Arya Majiah <09ofarya@gmail.com>",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
+    "dev": "npm run dev --workspace=apps/web",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "lint": "npm run lint --workspaces --if-present",
+    "prepare": "[ -d .git ] && git config core.hooksPath .github/hooks || true",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "packageManager": "npm@10.9.8"
+}
