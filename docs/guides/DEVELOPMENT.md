@@ -8,7 +8,7 @@ This guide covers everything you need to know to develop Finance Tracker locally
 |------|---------|-------------|
 | Node.js | ≥ 20.x | [nodejs.org](https://nodejs.org/) |
 | npm | ≥ 10.x | Included with Node.js |
-| Java | 21 (GraalVM) | [graalvm.org](https://www.graalvm.org/) |
+| Java | 21 (GraalVM recommended) | [graalvm.org](https://www.graalvm.org/) |
 | PostgreSQL | ≥ 15 | [postgresql.org](https://www.postgresql.org/) |
 | Xcode | ≥ 16 | Mac App Store |
 
@@ -25,142 +25,144 @@ npm install
 ### 2. Database Setup
 
 ```bash
-# Create the database
+# Create local development database
 createdb finance_tracker
 
 # Or using psql
 psql -c "CREATE DATABASE finance_tracker;"
 ```
 
-### 3. Environment Configuration
+Flyway migrations in `apps/api/src/main/resources/db/migration/` run automatically when the API starts.
+
+### 3. Environment & App Configuration
 
 ```bash
 # Web app
 cp apps/web/.env.example apps/web/.env.local
 
 # API server
-cp apps/api/src/main/resources/application.yml.example \
-   apps/api/src/main/resources/application.yml
+cp apps/api/src/main/resources/application.properties.example \
+   apps/api/src/main/resources/application.properties
 ```
+
+Update the database connection, JWT secret, CORS origins (`http://localhost:3000`), and optional R2 / AlphaVantage keys in your local config files (never commit secrets).
 
 ### 4. Start Development Servers
 
-Open **three terminal windows**:
-
 ```bash
-# Terminal 1 — API Server
+# Terminal 1 — API Server (http://localhost:3001)
 cd apps/api && ./mvnw spring-boot:run
 
-# Terminal 2 — Web App
+# Terminal 2 — Web App (http://localhost:3000)
 npm run dev
-
-# Terminal 3 — (Optional) Watch shared types
-npm run dev --workspace=packages/shared-types
 ```
+
+For iOS, open `apps/ios/FinanceTracker.xcodeproj` in Xcode and run on an iOS Simulator.
 
 ## Common Tasks
 
 ### Running Tests
 
 ```bash
-# All tests
+# Web tests (if present)
 npm run test
 
-# Web tests only
-npm run test --workspace=apps/web
-
-# API tests only
+# API tests (unit + Testcontainers integration tests)
 cd apps/api && ./mvnw verify
 
-# iOS tests
-cd apps/ios && xcodebuild test \
-  -project FinanceTracker/FinanceTracker.xcodeproj \
+# iOS build / tests
+cd apps/ios && xcodebuild build \
+  -project FinanceTracker.xcodeproj \
   -scheme FinanceTracker \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  CODE_SIGNING_ALLOWED=NO
 ```
 
 ### Code Quality
 
 ```bash
-# Lint all packages
+# Lint web workspace
 npm run lint
-
-# Format all files
-npm run format
 
 # Type checking
 npm run typecheck
+
+# Format repository files
+npm run format
+
+# Check formatting (CI)
+npm run format:check
 ```
 
 ### Building for Production
 
 ```bash
 # Web
-npm run build --workspace=apps/web
+npm run build
 
 # API
 cd apps/api && ./mvnw package -DskipTests
 
-# iOS — use Xcode Archive or:
+# iOS
 cd apps/ios && xcodebuild archive \
-  -project FinanceTracker/FinanceTracker.xcodeproj \
+  -project FinanceTracker.xcodeproj \
   -scheme FinanceTracker \
   -archivePath build/FinanceTracker.xcarchive
 ```
 
-## Useful Scripts
+## Useful Root Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start web dev server |
-| `npm run build` | Build all JS/TS workspaces |
-| `npm run lint` | Lint all JS/TS workspaces |
+| `npm run dev` | Start Next.js web dev server (`apps/web`) |
+| `npm run build` | Build Next.js web app |
+| `npm run lint` | Lint web app |
+| `npm run typecheck` | TypeScript type check for web app |
+| `npm run test` | Run web workspace tests |
 | `npm run format` | Format code with Prettier |
-| `npm run format:check` | Check formatting (CI) |
-| `npm run typecheck` | TypeScript type checking |
-| `npm run test` | Run all tests |
-| `npm run clean` | Remove all build artifacts and `node_modules` |
+| `npm run format:check` | Verify formatting |
+| `npm run clean` | Clean build artifacts and `node_modules` |
 
 ## IDE Setup
 
-### VS Code (Recommended)
+### VS Code
 
-The repository includes recommended extensions (`.vscode/extensions.json`). Install them when prompted.
+The repository includes `.vscode/extensions.json` and `.vscode/settings.json` for ESLint, Prettier, Tailwind CSS, EditorConfig, and Java/Spring Boot support.
 
 ### IntelliJ IDEA
 
-For the Spring Boot API:
-1. Open `apps/api` as a project
+For the Spring Boot API (`apps/api`):
+1. Open `apps/api/pom.xml` as a Maven project
 2. Configure JDK 21
-3. Enable annotation processing for Lombok (if used)
+3. Enable annotation processing for Lombok
 
 ### Xcode
 
-For the iOS app:
-1. Open `apps/ios/FinanceTracker/FinanceTracker.xcodeproj`
-2. Select your development team in Signing & Capabilities
-3. Build & run on simulator
+For the iOS app (`apps/ios`):
+1. Open `apps/ios/FinanceTracker.xcodeproj`
+2. Configure your signing team under Signing & Capabilities
+3. Select an iPhone simulator and run
 
 ## Troubleshooting
 
-### Common Issues
+### `npm install` fails with workspace errors
 
-**`npm install` fails with workspace errors**
 ```bash
 npm run clean && npm install
 ```
 
-**API server won't start — database connection refused**
+### API server fails to start — database connection refused
+
 ```bash
 # Ensure PostgreSQL is running
 brew services start postgresql@15
 ```
 
-**iOS build fails with signing errors**
-- Open Xcode → Select project → Signing & Capabilities
-- Choose "Automatically manage signing"
-- Select your personal team
+### iOS build fails with signing errors
+
+- Open Xcode → Select the `FinanceTracker` target → Signing & Capabilities
+- Enable "Automatically manage signing" and choose your development team, or pass `CODE_SIGNING_ALLOWED=NO` for simulator builds.
 
 ---
 
-For more help, [open an issue](https://github.com/aryatripm/finance-tracker/issues/new) or check the [architecture docs](../architecture/OVERVIEW.md).
+For more help, [open an issue](https://github.com/aryatripm/finance-tracker/issues/new) or see [`OVERVIEW.md`](../architecture/OVERVIEW.md).

@@ -22,20 +22,17 @@
   "license": "MIT",
   "author": "Arya Majiah <09ofarya@gmail.com>",
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
+    "build": "npm run build --workspace=apps/web --if-present",
+    "clean": "npm run clean --workspace=apps/web --if-present && rm -rf node_modules",
     "dev": "npm run dev --workspace=apps/web",
-    "dev:api": "npm run dev --workspace=apps/api",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
-    "lint": "npm run lint --workspaces --if-present",
-    "prepare": "[ -d .git ] && git config core.hooksPath .github/hooks || true",
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "lint": "npm run lint --workspace=apps/web --if-present",
+    "test": "npm run test --workspace=apps/web --if-present",
+    "typecheck": "npm run typecheck --workspace=apps/web --if-present"
   },
   "devDependencies": {
     "prettier": "^3.5.0"

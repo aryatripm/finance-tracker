@@ -4,7 +4,7 @@
 
 **Open-source personal finance tracker with web, API, and iOS apps.**
 
-Track transactions, manage budgets, monitor cashflow, and visualize your financial health — all in one place.
+Track transactions, manage budgets, monitor cashflow, automate bank statement imports, and track financial assets — all in one monorepo.
 
 [![CI](https://github.com/aryatripm/finance-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/aryatripm/finance-tracker/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -20,16 +20,18 @@ Track transactions, manage budgets, monitor cashflow, and visualize your financi
 
 | Feature | Web | API | iOS |
 |---|:---:|:---:|:---:|
-| Transaction Logging | ✅ | ✅ | ✅ |
+| Transaction Logging & Bulk Actions | ✅ | ✅ | ✅ |
 | Categories & Auto-Categorization | ✅ | ✅ | ✅ |
-| Recurring Transactions | ✅ | ✅ | ✅ |
-| Monthly Cashflow Reports | ✅ | ✅ | ✅ |
-| Cashflow Heatmap | ✅ | ✅ | — |
-| Budget Tracking | ✅ | ✅ | ✅ |
-| Bank Statement Import (BCA) | ✅ | ✅ | — |
-| Asset / Portfolio Management | ✅ | ✅ | ✅ |
-| Webhook Integrations | — | ✅ | — |
-| Dashboard & Analytics | ✅ | ✅ | ✅ |
+| Category Budget Tracking | ✅ | ✅ | ✅ |
+| Recurring Transactions & Occurrence Calendar | ✅ | ✅ | ✅ |
+| Cashflow Reports & Analytics | ✅ | ✅ | ✅ |
+| Daily Cashflow Heatmap & Charts | ✅ | ✅ | — |
+| Bank Statement Import (BCA PDF & Email) | ✅ | ✅ | — |
+| Financial Asset Tracking & Market Lookup | ✅ | ✅ | ✅ |
+| Email-Forwarding Webhook Integrations | — | ✅ | — |
+| Auth, RBAC (Users, Roles, Modules, Menus) & API Keys | ✅ | ✅ | ✅ |
+| Audit Logs & Server System Monitoring | ✅ | ✅ | — |
+| Chunked File Upload & Cloudflare R2 Storage | ✅ | ✅ | — |
 
 ## 📦 Project Structure
 
@@ -39,16 +41,11 @@ finance-tracker/
 │   ├── web/          # Next.js 16 — Web application
 │   ├── api/          # Spring Boot 3.5 — REST API server
 │   └── ios/          # SwiftUI — iOS mobile app
-├── packages/
-│   ├── shared-types/ # Shared TypeScript type definitions
-│   ├── eslint-config/# Shared ESLint configuration
-│   └── tsconfig/     # Shared TypeScript configuration
 ├── docs/             # Project documentation
-│   ├── architecture/ # Architecture decisions & diagrams
-│   ├── api/          # API reference documentation
-│   └── guides/       # Developer & user guides
-├── scripts/          # Build & utility scripts
-└── .github/          # CI/CD workflows & templates
+│   ├── architecture/ # Architecture decisions & system overview
+│   ├── api/          # REST API reference documentation
+│   └── guides/       # Development & migration guides
+└── .github/          # CI/CD workflows, issue & PR templates
 ```
 
 ## 🚀 Quick Start
@@ -57,10 +54,10 @@ finance-tracker/
 
 | Tool | Version | Purpose |
 |------|---------|---------|
-| [Node.js](https://nodejs.org/) | ≥ 20.x | Web app & tooling |
+| [Node.js](https://nodejs.org/) | ≥ 20.x | Web app & workspace tooling |
 | [npm](https://www.npmjs.com/) | ≥ 10.x | Package management |
 | [Java](https://www.oracle.com/java/) | 21 (GraalVM recommended) | API server |
-| [Maven](https://maven.apache.org/) | ≥ 3.9 | API build tool |
+| [PostgreSQL](https://www.postgresql.org/) | ≥ 15 | Primary database |
 | [Xcode](https://developer.apple.com/xcode/) | ≥ 16 | iOS development |
 
 ### Installation
@@ -70,58 +67,59 @@ finance-tracker/
 git clone https://github.com/aryatripm/finance-tracker.git
 cd finance-tracker
 
-# Install Node.js dependencies (web app & shared packages)
+# Install Node.js dependencies (root & apps/web)
 npm install
 ```
 
 ### Running the Apps
 
-#### 🌐 Web Application
+#### 🌐 Web Application (`apps/web`)
 
 ```bash
 # Development server (with Turbopack)
 npm run dev
 
 # Production build
-npm run build --workspace=apps/web
+npm run build
 ```
 
 The web app will be available at `http://localhost:3000`.
 
-#### ⚙️ API Server
+#### ⚙️ API Server (`apps/api`)
 
 ```bash
 cd apps/api
 
-# Development (with hot reload)
+# Development
 ./mvnw spring-boot:run
 
-# Run tests
+# Run tests (requires Docker for Testcontainers or local test PostgreSQL)
 ./mvnw verify
 
 # Production build
 ./mvnw package -DskipTests
 ```
 
-The API server will be available at `http://localhost:8080`.
+The API server runs by default on `http://localhost:3001` (Swagger UI at `/swagger-ui.html`).
 
-#### 📱 iOS App
+#### 📱 iOS App (`apps/ios`)
 
 ```bash
 # Open in Xcode
-open apps/ios/FinanceTracker/FinanceTracker.xcodeproj
+open apps/ios/FinanceTracker.xcodeproj
 
 # Or build from command line
 cd apps/ios
 xcodebuild build \
-  -project FinanceTracker/FinanceTracker.xcodeproj \
+  -project FinanceTracker.xcodeproj \
   -scheme FinanceTracker \
-  -destination 'platform=iOS Simulator,name=iPhone 16'
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  CODE_SIGNING_ALLOWED=NO
 ```
 
 ## 🏗️ Architecture
 
-This project follows a **monorepo** structure housing three independent applications that share a common API contract:
+This project follows a **monorepo** structure housing three applications backed by a unified REST API:
 
 ```
 ┌──────────────┐    ┌──────────────┐
@@ -130,28 +128,28 @@ This project follows a **monorepo** structure housing three independent applicat
 └──────┬───────┘    └──────┬───────┘
        │                   │
        └───────┬───────────┘
-               │  REST API
+               │  REST API (/api/v1)
        ┌───────▼───────┐
-       │   API Server   │
-       │ (Spring Boot)  │
+       │   API Server  │
+       │ (Spring Boot) │
        └───────┬───────┘
                │
        ┌───────▼───────┐
-       │   Database     │
-       │  (PostgreSQL)  │
+       │   Database    │
+       │  (PostgreSQL) │
        └───────────────┘
 ```
 
 ### Tech Stack
 
 | Layer | Technology | Key Libraries |
-|-------|-----------|---------------|
-| **Web** | Next.js 16, React 19, TypeScript | Tailwind CSS 4, shadcn/ui, TanStack Query, Zustand, Recharts, Zod |
-| **API** | Spring Boot 3.5, Java 21 | Spring Security, Spring Data JPA, Maven |
-| **iOS** | Swift 6+, SwiftUI | MVVM, Swift Package Manager |
-| **Database** | PostgreSQL | — |
+|---|---|---|
+| **Web** | Next.js 16, React 19, TypeScript | Tailwind CSS 4, shadcn/ui, TanStack Query & Table, Zustand, Recharts, Zod |
+| **API** | Spring Boot 3.5, Java 21 | Spring Security (JWT + API Key), Spring Data JPA, Flyway, PDFBox, AWS S3 SDK (R2), SpringDoc OpenAPI |
+| **iOS** | Swift 6+, SwiftUI | MVVM Architecture, Swift Concurrency (`async`/`await`), Keychain storage |
+| **Database** | PostgreSQL | Flyway schema migrations |
 
-For detailed architecture documentation, see [`docs/architecture/`](docs/architecture/).
+For detailed documentation, see [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md), [`docs/api/README.md`](docs/api/README.md), and [`docs/guides/`](docs/guides/).
 
 ## 🤝 Contributing
 
@@ -188,7 +186,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 
 ## 🙏 Acknowledgments
 
-This project was originally developed as part of the [aryatripm](https://github.com/aryatripm) ecosystem and has been extracted into a standalone open-source project.
+This project consolidates the finance tracker modules originally built across `aryatripm-frontend`, `aryatripm-backend`, and `aryatripm-ios` into a standalone open-source monorepo.
 
 ---
 

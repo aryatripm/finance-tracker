@@ -82,8 +82,8 @@ jobs:
       - name: Build
         run: |
           xcodebuild build \
-            -project FinanceTracker/FinanceTracker.xcodeproj \
+            -project FinanceTracker.xcodeproj \
             -scheme FinanceTracker \
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO | xcpretty || true
+            CODE_SIGNING_ALLOWED=NO

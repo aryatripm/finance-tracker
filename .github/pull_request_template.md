@@ -23,7 +23,7 @@
 - [ ] `apps/web` — Web (Next.js)
 - [ ] `apps/api` — API (Spring Boot)
 - [ ] `apps/ios` — iOS (SwiftUI)
-- [ ] `packages/*` — Shared packages
+- [ ] `docs` — Documentation
 
 ## Checklist
 

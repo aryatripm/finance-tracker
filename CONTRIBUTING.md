@@ -41,39 +41,45 @@ This document provides guidelines and information about contributing to this pro
 
 - **Node.js** ≥ 20.x and **npm** ≥ 10.x
 - **Java** 21 (GraalVM recommended)
+- **PostgreSQL** ≥ 15
 - **Xcode** ≥ 16 (for iOS development)
 
 ### Install Dependencies
 
 ```bash
-# Root — installs all workspace dependencies
+# Root — installs web workspace & formatter dependencies
 npm install
 ```
 
 ### Environment Variables
 
-Copy the example environment file and fill in the required values:
+Copy the example config/environment files and fill in your local values:
 
 ```bash
+# Web app
 cp apps/web/.env.example apps/web/.env.local
-cp apps/api/.env.example apps/api/.env.local
+
+# API server
+cp apps/api/src/main/resources/application.properties.example \
+   apps/api/src/main/resources/application.properties
 ```
 
 > [!NOTE]
-> Never commit `.env.local` or any file containing secrets. These files are listed in `.gitignore`.
+> Never commit `.env`, `.env.local`, or `application.properties` containing real credentials or API keys.
 
 ## Making Changes
 
-1. Make your changes in the appropriate `apps/` or `packages/` directory
+1. Make your changes in the appropriate `apps/` directory (`apps/web`, `apps/api`, or `apps/ios`)
 2. Write or update tests as needed
-3. Run linting and formatting:
+3. Run linting, formatting, and tests:
    ```bash
    npm run lint
-   npm run format
-   ```
-4. Run the test suite:
-   ```bash
+   npm run format:check
    npm run test
+   ```
+4. For API changes, also run:
+   ```bash
+   cd apps/api && ./mvnw verify
    ```
 
 ## Commit Messages
@@ -112,9 +118,8 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/) for consi
 | `web` | Web application (`apps/web`) |
 | `api` | API server (`apps/api`) |
 | `ios` | iOS app (`apps/ios`) |
-| `shared` | Shared packages (`packages/*`) |
-| `docs` | Documentation |
-| `ci` | CI/CD and DevOps |
+| `docs` | Documentation (`docs/*`, root `*.md`) |
+| `ci` | CI/CD and DevOps (`.github/*`) |
 | `deps` | Dependency updates |
 
 ### Examples
@@ -147,37 +152,30 @@ finance-tracker/
 │   ├── web/          # Next.js web application
 │   ├── api/          # Spring Boot API server
 │   └── ios/          # SwiftUI iOS app
-├── packages/
-│   ├── shared-types/ # Shared TypeScript types
-│   ├── eslint-config/# Shared ESLint config
-│   └── tsconfig/     # Shared TS config
-├── docs/             # Documentation
-└── scripts/          # Utility scripts
+├── docs/             # Architecture, API, and development guides
+└── .github/          # CI workflows & templates
 ```
 
 ## Coding Standards
 
 ### TypeScript / JavaScript (Web)
 
-- Use TypeScript with strict mode
-- Follow the ESLint configuration provided
+- Use TypeScript with ESLint (`eslint.config.mjs`)
 - Use Prettier for formatting
 - Prefer functional components and hooks
 - Use Zod for runtime validation
 
 ### Java (API)
 
-- Follow standard Java naming conventions
-- Use Spring Boot best practices
-- Write unit tests for services and controllers
-- Use meaningful Javadoc comments for public APIs
+- Follow standard Java & Spring Boot conventions
+- Write unit and integration tests for services and controllers
+- Keep Flyway migrations incremental and backward-compatible
 
 ### Swift (iOS)
 
 - Follow Swift API Design Guidelines
 - Use SwiftUI and MVVM pattern
 - Leverage Swift Concurrency (`async`/`await`)
-- Use SwiftLint for consistent style
 
 ### General
 

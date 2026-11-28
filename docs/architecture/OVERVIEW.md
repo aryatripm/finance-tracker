@@ -1,12 +1,12 @@
 # Architecture Overview
 
-This document describes the high-level architecture of the Finance Tracker monorepo.
+This document describes the architecture of the Finance Tracker monorepo across all three migrated applications.
 
 ## System Architecture
 
 ```
                     ┌─────────────────────────────────────────┐
-                    │              Clients                     │
+                    │                Clients                  │
                     │                                         │
                     │  ┌─────────────┐    ┌─────────────┐    │
                     │  │  Web App    │    │   iOS App   │    │
@@ -15,147 +15,165 @@ This document describes the high-level architecture of the Finance Tracker monor
                     └─────────┼──────────────────┼───────────┘
                               │                  │
                               │  HTTPS / REST    │
+                              │  (/api/v1/*)     │
                               └────────┬─────────┘
                                        │
                     ┌──────────────────▼──────────────────────┐
-                    │           API Server                     │
-                    │         (Spring Boot)                    │
+                    │              API Server                 │
+                    │         (Spring Boot 3.5 / Java 21)     │
                     │                                         │
-                    │  ┌─────────┐ ┌──────────┐ ┌─────────┐ │
-                    │  │  Auth   │ │Transaction│ │Portfolio│ │
-                    │  │ Module  │ │  Module   │ │ Module  │ │
-                    │  └────┬────┘ └─────┬─────┘ └────┬────┘ │
-                    │       │            │             │      │
-                    │  ┌────▼────────────▼─────────────▼────┐ │
-                    │  │          Spring Data JPA           │ │
-                    │  └───────────────┬───────────────────┘ │
+                    │  ┌──────┐ ┌───────────┐ ┌───────┐      │
+                    │  │ Auth │ │Transaction│ │ Asset │ ...  │
+                    │  └───┬──┘ └─────┬─────┘ └───┬───┘      │
+                    │      │          │           │          │
+                    │  ┌───▼──────────▼───────────▼───────┐  │
+                    │  │   Spring Data JPA + Flyway       │  │
+                    │  └──────────────┬───────────────────┘  │
                     └─────────────────┼───────────────────────┘
                                       │
                     ┌─────────────────▼───────────────────────┐
-                    │           PostgreSQL Database            │
+                    │           PostgreSQL Database           │
                     └─────────────────────────────────────────┘
 ```
 
 ## Monorepo Structure
 
-### Apps
-
 | App | Technology | Description |
 |-----|-----------|-------------|
-| `apps/web` | Next.js 16, React 19, TypeScript | Server-side rendered web application with dashboard, transaction management, reports, and settings |
-| `apps/api` | Spring Boot 3.5, Java 21 | RESTful API server handling authentication, data persistence, business logic, and integrations |
-| `apps/ios` | Swift 6+, SwiftUI | Native iOS application with MVVM architecture for on-the-go finance tracking |
-
-### Shared Packages
-
-| Package | Description |
-|---------|-------------|
-| `packages/shared-types` | TypeScript type definitions shared between web app and any TS-based tooling |
-| `packages/eslint-config` | Shared ESLint configuration for consistent linting across JS/TS packages |
-| `packages/tsconfig` | Base TypeScript compiler configurations |
+| `apps/web` | Next.js 16, React 19, TypeScript | Web application with marketing landing page, auth, transaction & asset dashboard, reports, RBAC, and monitoring |
+| `apps/api` | Spring Boot 3.5, Java 21 | REST API server handling auth, transactions, bank statement parsing, assets, webhooks, RBAC, file/R2 storage, and audit logs |
+| `apps/ios` | Swift 6+, SwiftUI | Native iOS application using MVVM architecture for transactions, budgets, recurring items, reports, and asset tracking |
 
 ## Module Architecture
 
-### API Modules (Spring Boot)
+### API Modules (`apps/api`)
 
-The API follows a **feature-based modular architecture**:
+The Spring Boot backend uses a **feature-based modular architecture** (13 feature modules + shared infrastructure):
 
 ```
-features/
-├── transaction/          # Core transaction CRUD, search, filtering
-│   ├── controller/       # REST endpoints
-│   ├── service/          # Business logic
-│   ├── repository/       # Data access (JPA)
-│   ├── model/            # Entities & DTOs
-│   └── parser/           # Bank statement parsers (e.g., BCA)
-├── portfolio/            # Asset & portfolio management
-├── webhook/              # External webhook integrations
-├── audit/                # Audit logging & tracking
-├── auth/                 # Authentication & authorization
-├── user/                 # User management
-└── monitoring/           # Health checks & metrics
+com.financetracker (migrated from com.aryatripm.backend)/
+├── common/               # Auditable base entity
+├── config/               # SecurityConfiguration, ApplicationConfig, AuthManager, R2 & File properties
+├── db/                   # DatabaseSeeder (non-prod)
+├── error/                # GlobalExceptionHandler, custom 401/403/error handlers
+├── util/                 # JWT & API key auth filters, RequestLoggingFilter, WebResponse, PagingResponse, QueryHelper
+└── features/
+    ├── transaction/      # Transactions, categories, budgets, recurring rules, reports, integrations & BCA parsers
+    ├── asset/            # Financial assets tracking & AlphaVantage market integration
+    ├── webhook/          # Email transaction & email forwarding webhooks
+    ├── audit/            # Hibernate & AOP audit logging
+    ├── auth/             # Login, registration, JWT refresh & logout
+    ├── user/             # User management & profile endpoints
+    ├── apikey/           # API key generation & revocation
+    ├── file/             # Chunked local file uploads & preview
+    ├── r2/               # Cloudflare R2 (S3-compatible) multipart uploads & presigned URLs
+    ├── role/             # Role & permission management
+    ├── module/           # Module & module group registry
+    ├── menu/             # Dynamic sidebar menu hierarchy
+    └── monitoring/       # Server CPU/memory/disk metrics & history
 ```
 
-### Web Modules (Next.js)
+### Web Modules (`apps/web`)
 
-The web app uses **Next.js App Router** with feature-based organization:
+The Next.js web app uses the **App Router** with feature-based server actions, components, and repository layers:
 
 ```
 src/
 ├── app/
-│   ├── (dashboard)/      # Authenticated dashboard routes
-│   │   ├── transactions/ # Transaction management pages
-│   │   ├── reports/      # Financial reports
-│   │   └── settings/     # User settings
-│   └── financial-tracker/# Public landing page
-├── components/           # Reusable UI components
-├── hooks/                # Custom React hooks
-└── lib/                  # Utilities, API client, helpers
+│   ├── (marketing)/              # Public Financial Tracker landing page (migrated from financial-tracker/)
+│   ├── (auth)/                   # Login & Register flows
+│   ├── (dashboard)/              # Authenticated dashboard routes
+│   │   ├── dashboard/            # Dashboard home
+│   │   ├── transactions/         # Transactions, overview, categories, recurring, reports, integrations
+│   │   ├── assets/               # Financial asset tracking
+│   │   ├── account/              # Profile, preferences & API key management
+│   │   ├── users/                # User management
+│   │   ├── roles/                # Role & permission management
+│   │   ├── menus/                # Sidebar menu configuration
+│   │   ├── modules/              # Modules & module groups
+│   │   └── monitoring/           # Server metrics & audit logs
+│   └── api/                      # Next.js proxy routes for file & R2 previews
+├── components/
+│   ├── ui/                       # shadcn/ui primitives (32 components)
+│   ├── common/                   # DataTable, Sidebar, Breadcrumb, FormInput, IconPicker, PermissionGuard, etc.
+│   └── providers/                # AuthProvider, ReactQueryProvider, ThemeProvider
+├── hooks/                        # Custom React hooks (use-data-table, use-permission, use-r2-upload, etc.)
+├── lib/
+│   ├── constants/                # Cookie, table & route constants
+│   ├── features/                 # Feature models, repositories & Zod validations
+│   ├── helpers/                  # HTTP client, JWT utils, query builder, formatters
+│   ├── stores/                   # Zustand auth store
+│   └── types/                    # Shared WebResponse types
+└── middlewares/                  # Auth & RBAC route middleware
 ```
 
-### iOS Modules (SwiftUI)
+### iOS Modules (`apps/ios`)
 
-The iOS app follows **MVVM** architecture:
+The iOS app follows **MVVM** architecture with protocol-oriented services and a central dependency container:
 
 ```
-Features/
-├── Transactions/
-│   ├── Views/            # SwiftUI views
-│   ├── ViewModels/       # View models with business logic
-│   ├── Models/           # Data models
-│   └── Services/         # API services
-├── Assets/               # Portfolio & asset tracking
-├── Auth/                 # Authentication flow
-└── Profile/              # User profile management
-
-Core/
-├── Network/              # HTTP client & API layer
-├── Storage/              # Local persistence
-├── DI/                   # Dependency injection
-├── Theme/                # Design system & theming
-└── Utils/                # Shared utilities
+FinanceTracker/
+├── FinanceTrackerApp.swift       # App entry point & debug screen/test launch arguments
+├── App/                          # AppState, MainTabView, AppleFloatingMenuBar, navigation routes
+├── Core/
+│   ├── Network/                  # APIClient, APIEndpoint, NetworkError, WebResponse
+│   ├── Storage/                  # KeychainHelper for token persistence
+│   ├── DI/                       # DependencyContainer
+│   ├── Theme/                    # ThemeColors & ViewModifiers
+│   ├── Utils/                    # CurrencyFormatter & DateUtils
+│   ├── Mocks/                    # MockServices for previews & testing
+│   └── Testing/                  # ViewModelUnitTests
+├── Features/
+│   ├── Transactions/             # Home dashboard, transaction list/form, categories, budgets, recurring, reports
+│   ├── Assets/                   # Financial asset list, summary & form
+│   ├── Auth/                     # Login & auth state
+│   └── Profile/                  # Current user profile
+└── Assets.xcassets/              # App icons & accent colors
 ```
 
 ## Data Flow
 
-### Transaction Creation
+### Authenticated Request Flow
 
 ```
-User Input → Client Validation (Zod/Swift) → REST API
-    → Server Validation → Business Logic → JPA → PostgreSQL
-    → Response DTO → Client State Update → UI Re-render
+Client (Web / iOS)
+    → Request with Bearer JWT (or X-API-KEY for webhooks/integrations)
+    → ApiKeyAuthenticationFilter → JwtAuthenticationFilter → RequestLoggingFilter
+    → Controller (@PreAuthorize permission/role check)
+    → Service → JPA Repository → PostgreSQL
+    → WebResponse<T> (with optional PagingResponse)
 ```
 
 ### Bank Statement Import
 
 ```
-File Upload → API Endpoint → Parser Selection (by bank)
-    → Statement Parsing → Category Matching → Batch Insert
-    → Integration Log → Response with import summary
+PDF / Statement Upload → POST /api/v1/transactions/import
+    → BankStatementParserService → Bank-specific parser (e.g., BCA Debit / Credit Card)
+    → TransactionCategoryMatchingService → Batch save Transactions + TransactionIntegrationLog
+    → Response with import summary
 ```
 
 ## Key Design Decisions
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Monorepo | npm workspaces | Simpler dependency management, shared tooling, atomic changes across apps |
-| API framework | Spring Boot | Mature ecosystem, strong typing, excellent for financial applications |
-| Web framework | Next.js (App Router) | SSR/SSG support, React Server Components, Turbopack for fast DX |
-| iOS architecture | MVVM + SwiftUI | Native Apple development pattern, declarative UI, testable view models |
-| Database | PostgreSQL | ACID compliance critical for financial data, JSON support, extensibility |
-| Auth | JWT-based | Stateless, works across web and mobile clients |
+| Monorepo | npm workspaces (`apps/*`) | Unified repository for Web, API, and iOS with consistent CI, formatting, and documentation |
+| API framework | Spring Boot 3.5 (Java 21) | Strong typing, mature Spring Security & JPA ecosystem, Flyway database versioning |
+| Web framework | Next.js 16 (App Router) | Server Actions, React 19, Tailwind CSS v4, Turbopack |
+| iOS architecture | MVVM + SwiftUI | Native declarative UI, zero external package dependencies, protocol-based DI & testable view models |
+| Database | PostgreSQL + Flyway | ACID compliance for financial records and versioned SQL migrations |
+| Auth & Authorization | JWT + API Keys + RBAC | Stateless Bearer auth for web/iOS, `X-API-KEY` for webhooks, granular module permissions |
 
 ## Security Considerations
 
-- All API endpoints require authentication (except public routes)
-- Financial data is never cached in CDN or public caches
-- Bank credentials are never stored; only parsed statements
-- Audit logging tracks all data mutations
-- HTTPS enforced in production
-- Input validation at both client and server layers
+- All endpoints require JWT or API key authentication except explicit public routes (`/api/v1/auth/**`, `/api/v1/files/preview/**`, `/api/v1/r2/preview/**`, `/error/**`)
+- Bank account credentials are never ingested or stored — statements are imported via PDF upload or forwarded emails
+- Hibernate & AOP audit listeners record entity mutations in `audit_logs`
+- Input validation enforced with Zod (Web) and Bean Validation (`@Valid`, API)
 
 ---
 
-For more details, see the specific architecture docs:
-- [API Documentation](../api/)
-- [Developer Guides](../guides/)
+For further details, see:
+- [API Documentation](../api/README.md)
+- [Development Guide](../guides/DEVELOPMENT.md)
+- [Migration Guide](../guides/MIGRATION.md)
