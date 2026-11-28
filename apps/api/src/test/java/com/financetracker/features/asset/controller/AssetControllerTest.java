@@ -1,0 +1,100 @@
+package com.financetracker.features.asset.controller;
+
+import com.financetracker.BaseIntegrationTest;
+import com.financetracker.features.asset.model.AssetType;
+import com.financetracker.features.asset.model.CreateAssetRequest;
+import com.financetracker.features.user.model.User;
+import com.financetracker.features.user.repository.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@Transactional
+class AssetControllerTest extends BaseIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private User testUser;
+
+    @BeforeEach
+    void setUp() {
+        testUser = new User();
+        testUser.setId(UUID.randomUUID());
+        testUser.setUsername("testuser");
+        testUser.setPassword("password");
+        testUser.setEmail("test@example.com");
+        userRepository.save(testUser);
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = {"ADMIN"})
+    void testCreateAssetSuccess() throws Exception {
+        CreateAssetRequest request = CreateAssetRequest.builder()
+                .name("Gold")
+                .type(AssetType.GOLD)
+                .quantity(new BigDecimal("10"))
+                .purchasePrice(new BigDecimal("100"))
+                .build();
+
+        mockMvc.perform(post("/api/v1/assets/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Gold"))
+                .andExpect(jsonPath("$.data.type").value("GOLD"));
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = {"ADMIN"})
+    void testCreateAssetValidationError() throws Exception {
+        CreateAssetRequest request = CreateAssetRequest.builder()
+                .name("") // Blank name
+                .build();
+
+        mockMvc.perform(post("/api/v1/assets/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testCreateAssetUnauthorized() throws Exception {
+        CreateAssetRequest request = CreateAssetRequest.builder()
+                .name("Gold")
+                .type(AssetType.GOLD)
+                .quantity(new BigDecimal("10"))
+                .purchasePrice(new BigDecimal("100"))
+                .build();
+
+        mockMvc.perform(post("/api/v1/assets/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = {"ADMIN"})
+    void testGetAssetNotFound() throws Exception {
+        mockMvc.perform(get("/api/v1/assets/999")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+}

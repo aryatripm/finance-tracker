@@ -1,0 +1,18 @@
+package com.financetracker.features.monitoring.repository;
+
+import com.financetracker.features.monitoring.model.SystemMetric;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public interface SystemMetricRepository extends JpaRepository<SystemMetric, Long> {
+
+    List<SystemMetric> findByRecordedAtBetweenOrderByRecordedAtAsc(LocalDateTime from, LocalDateTime to);
+
+    SystemMetric findTopByOrderByRecordedAtDesc();
+
+    long deleteByRecordedAtBefore(LocalDateTime cutoff);
+}

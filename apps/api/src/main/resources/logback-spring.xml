@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <springProperty scope="context" name="appName" source="spring.application.name"/>
+    
+    <property name="LOGS_DIR" value="./logs"/>
+    <property name="MAX_FILE_SIZE" value="10MB"/>
+    <property name="MAX_HISTORY" value="30"/>
+    <property name="TOTAL_SIZE_CAP" value="1GB"/>
+    
+    <!-- CONSOLE APPENDER (PLAIN TEXT FOR DEV) -->
+    <appender name="CONSOLE_PLAIN" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [traceId=%X{traceId:-}, spanId=%X{spanId:-}] - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- CONSOLE APPENDER (JSON FOR PROD/DOCKER) -->
+    <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"app_name":"${appName}"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- ROLLING FILE APPENDER (JSON FOR PROD) -->
+    <appender name="FILE_JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOGS_DIR}/${appName}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- daily rollover with gz compression -->
+            <fileNamePattern>${LOGS_DIR}/archived/${appName}-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"app_name":"${appName}"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- ASYNC APPENDERS FOR PERFORMANCE -->
+    <appender name="ASYNC_CONSOLE_PLAIN" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="CONSOLE_PLAIN" />
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+    </appender>
+
+    <appender name="ASYNC_CONSOLE_JSON" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="CONSOLE_JSON" />
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+    </appender>
+
+    <appender name="ASYNC_FILE_JSON" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="FILE_JSON" />
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+    </appender>
+
+    <!-- SPRING PROFILES -->
+    <springProfile name="dev | local | default | test">
+        <root level="INFO">
+            <appender-ref ref="ASYNC_CONSOLE_PLAIN" />
+        </root>
+        <logger name="com.financetracker" level="DEBUG" />
+    </springProfile>
+
+    <springProfile name="prod | staging">
+        <root level="INFO">
+            <!-- In k8s/docker environments, ASYNC_CONSOLE_JSON is usually preferred -->
+            <!-- We also include ASYNC_FILE_JSON if running on VMs with Filebeat -->
+            <appender-ref ref="ASYNC_CONSOLE_JSON" />
+            <appender-ref ref="ASYNC_FILE_JSON" />
+        </root>
+        <logger name="com.financetracker" level="INFO" />
+    </springProfile>
+
+</configuration>

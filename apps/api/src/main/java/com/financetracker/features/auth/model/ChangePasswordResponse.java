@@ -1,0 +1,14 @@
+package com.financetracker.features.auth.model;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+public class ChangePasswordResponse {
+    private String message;
+}

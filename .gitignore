@@ -63,6 +63,7 @@ logs/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+uploads/
 
 # ---------------------
 # Java / Spring Boot
@@ -107,6 +108,7 @@ fastlane/test_output
 # Misc
 # ---------------------
 *.tsbuildinfo
+next-env.d.ts
 .turbo/
 .vercel/
 .cache/
