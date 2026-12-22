@@ -2,6 +2,7 @@ import httpClient from "@/lib/helpers/http-client";
 import { buildQueryString } from "@/lib/helpers/query-builder";
 import { WebResponse } from "@/lib/types/web-response";
 import {
+  AssetPriceRefreshResponse,
   AssetResponse,
   AssetSummaryResponse,
   CreateAssetRequest,
@@ -20,6 +21,7 @@ export interface AssetRepository {
   update(id: number, req: UpdateAssetRequest): Promise<WebResponse<AssetResponse>>;
   delete(id: number): Promise<WebResponse<string>>;
   summary(): Promise<WebResponse<AssetSummaryResponse>>;
+  refreshPrices(force?: boolean): Promise<WebResponse<AssetPriceRefreshResponse>>;
 }
 
 export default function assetRepository(): AssetRepository {
@@ -63,6 +65,13 @@ export default function assetRepository(): AssetRepository {
     return response;
   };
 
+  const refreshPrices = async (force: boolean = false): Promise<WebResponse<AssetPriceRefreshResponse>> => {
+    const response = await httpClient.post<WebResponse<AssetPriceRefreshResponse>>(
+      `assets/refresh-prices?force=${force ? "true" : "false"}`,
+    );
+    return response;
+  };
+
   return {
     create,
     get,
@@ -70,5 +79,6 @@ export default function assetRepository(): AssetRepository {
     update,
     delete: deleteAsset,
     summary,
+    refreshPrices,
   };
 }

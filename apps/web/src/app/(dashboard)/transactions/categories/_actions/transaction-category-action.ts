@@ -153,7 +153,7 @@ export async function updateTransactionCategoryAction(_prevState: any, formData:
   } catch (error) {
     console.error("JWT Update Transaction Category Action Error:", error);
     return {
-      message: error instanceof Error ? error.message : "Unknown error",
+      errors: error instanceof Error ? error.message : "Unknown error",
       status: "error",
     };
   }

@@ -140,7 +140,17 @@ export const assetColumns: ColumnDef<AssetResponse>[] = [
     cell: ({ row }) => {
       const price = Number(row.getValue("currentPrice"));
       const currency = row.original.currency || "IDR";
-      return <span className="">{formatCurrency(price, currency)}</span>;
+      const provider = row.original.priceProvider;
+      return (
+        <div className="flex flex-col">
+          <span>{formatCurrency(price, currency)}</span>
+          {provider && (
+            <span className="text-[11px] text-muted-foreground capitalize">
+              Source: {provider}
+            </span>
+          )}
+        </div>
+      );
     },
   },
   {

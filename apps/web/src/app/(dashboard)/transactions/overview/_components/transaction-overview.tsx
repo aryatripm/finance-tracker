@@ -27,6 +27,23 @@ import { LastTransactionsCard } from "../../_components/last-transactions-card";
 import { UncategorizedTransactionsCard } from "./uncategorized-transactions-card";
 import Link from "next/link";
 
+function formatYesterdayComparison(
+  todayValue: number,
+  yesterdayValue?: number,
+): string {
+  if (yesterdayValue === undefined || Number.isNaN(yesterdayValue)) {
+    return "Compared to yesterday";
+  }
+  if (yesterdayValue === 0) {
+    return todayValue === 0
+      ? "Same as yesterday (0)"
+      : "No activity recorded yesterday";
+  }
+  const pct = ((todayValue - yesterdayValue) / yesterdayValue) * 100;
+  const sign = pct > 0 ? "+" : "";
+  return `${sign}${pct.toFixed(1)}% from yesterday`;
+}
+
 export default function TransactionOverview() {
   const {
     data: transactionsOverview,
@@ -70,7 +87,12 @@ export default function TransactionOverview() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{overview?.totalTodayTransactions ?? "0"}</div>
-              <p className="text-xs text-muted-foreground">+0% from yesterday</p>
+              <p className="text-xs text-muted-foreground">
+                {formatYesterdayComparison(
+                  overview?.totalTodayTransactions ?? 0,
+                  overview?.yesterdayTransactions,
+                )}
+              </p>
             </CardContent>
           </Card>
 
@@ -83,7 +105,14 @@ export default function TransactionOverview() {
               <div className="text-3xl font-bold">
                 {idrFormatter().format(Number(overview?.totalTodayIncome ?? 0)) ?? "0"}
               </div>
-              <p className="text-xs text-muted-foreground">+0% from yesterday</p>
+              <p className="text-xs text-muted-foreground">
+                {formatYesterdayComparison(
+                  Number(overview?.totalTodayIncome ?? 0),
+                  overview?.yesterdayIncome !== undefined
+                    ? Number(overview.yesterdayIncome)
+                    : undefined,
+                )}
+              </p>
             </CardContent>
           </Card>
 
@@ -96,7 +125,14 @@ export default function TransactionOverview() {
               <div className="text-3xl font-bold">
                 {idrFormatter().format(Number(overview?.totalTodayExpense ?? 0)) ?? "0"}
               </div>
-              <p className="text-xs text-muted-foreground">+0% from yesterday</p>
+              <p className="text-xs text-muted-foreground">
+                {formatYesterdayComparison(
+                  Number(overview?.totalTodayExpense ?? 0),
+                  overview?.yesterdayExpense !== undefined
+                    ? Number(overview.yesterdayExpense)
+                    : undefined,
+                )}
+              </p>
             </CardContent>
           </Card>
 

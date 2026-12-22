@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { changePassword, currentUser } from "../_actions/account-action";
 import { useForm } from "react-hook-form";
 import { ChangePasswordForm, changePasswordSchema } from "@/lib/features/auth/validations/change-password-validation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { startTransition, useActionState, useEffect } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { Form } from "@/components/ui/form";
 import FormInput from "@/components/common/form-input";
 
@@ -38,6 +39,7 @@ export default function AccountGeneral() {
     changePassword,
     null
   );
+  const handledStateRef = useRef(submitState);
 
   const onSubmit = form.handleSubmit(async (data) => {
     const formData = new FormData();
@@ -49,21 +51,25 @@ export default function AccountGeneral() {
     startTransition(() => {
       changePasswordAction(formData);
     });
-
-    form.reset();
   });
 
   useEffect(() => {
-    if (submitState?.status === "error") {
+    if (!submitState || handledStateRef.current === submitState) {
+      return;
+    }
+    handledStateRef.current = submitState;
+
+    if (submitState.status === "error") {
       toast.error("Change Password Error", {
-        description: submitState?.errors,
+        description: submitState.errors,
       });
     }
 
-    if (submitState?.status === "success") {
-      toast.success(`Change Password successfully`);
+    if (submitState.status === "success") {
+      toast.success("Password changed successfully");
+      form.reset();
     }
-  }, [submitState]);
+  }, [submitState, form]);
 
   return (
     <section className="py-3">
@@ -73,9 +79,23 @@ export default function AccountGeneral() {
             <h3 className="font-semibold">Personal Information</h3>
             <p className="text-muted-foreground text-sm">Manage your personal information.</p>
           </div>
-          <div className="space-y-6 lg:col-span-2">
-            <Input value={user?.data?.username} disabled />
-            <Input value={user?.data?.email} disabled />
+          <div className="space-y-4 lg:col-span-2">
+            <div className="space-y-2">
+              <Label htmlFor="account-username">Username</Label>
+              <Input
+                id="account-username"
+                value={user?.data?.username ?? ""}
+                disabled
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="account-email">Email</Label>
+              <Input
+                id="account-email"
+                value={user?.data?.email ?? ""}
+                disabled
+              />
+            </div>
           </div>
         </div>
         <Separator className="my-10" />

@@ -5,6 +5,7 @@ import { buildQueryString } from "@/lib/helpers/query-builder";
 
 export interface ApiKeysRepository {
   create(req: ApiKeyRequest): Promise<WebResponse<ApiKeyResponse>>;
+  rotate(req: ApiKeyRequest): Promise<WebResponse<ApiKeyResponse>>;
   get(): Promise<WebResponse<ApiKeyResponse>>;
   list(
     page?: number,
@@ -38,6 +39,11 @@ export default function apiKeysRepository(): ApiKeysRepository {
     return response;
   };
 
+  const rotate = async (req: ApiKeyRequest): Promise<WebResponse<ApiKeyResponse>> => {
+    const response = await httpClient.post<WebResponse<ApiKeyResponse>>(`api-keys/rotate`, req);
+    return response;
+  };
+
   const revoke = async (apiKey: string): Promise<WebResponse<string>> => {
     const response = await httpClient.delete<WebResponse<string>>(
       `api-keys/${buildQueryString({ key: apiKey })}`,
@@ -50,5 +56,6 @@ export default function apiKeysRepository(): ApiKeysRepository {
     list,
     revoke,
     create,
+    rotate,
   };
 }

@@ -85,11 +85,8 @@ export default function Register() {
                   />
                 </div>
                 <div className="flex flex-col gap-3">
-                  <Button type="submit" className="w-full">
+                  <Button type="submit" className="w-full" disabled={registerPending}>
                     {registerPending ? <Loader2 className="animate-spin" /> : "Register"}
-                  </Button>
-                  <Button variant="outline" className="w-full">
-                    Register with Google
                   </Button>
                 </div>
               </div>

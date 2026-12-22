@@ -13,7 +13,8 @@ import FormInput from "@/components/common/form-input";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { startTransition, useActionState, useEffect, useMemo } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Table } from "@tanstack/react-table";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -145,6 +146,7 @@ export function AssetsActionDialog<TData>({
     isEdit ? updateAssetAction : createAssetAction,
     null,
   );
+  const handledStateRef = useRef(submitState);
 
   const onSubmit = form.handleSubmit(async (data) => {
     const formData = new FormData();
@@ -159,29 +161,41 @@ export function AssetsActionDialog<TData>({
     startTransition(() => {
       assetsFormAction(formData);
     });
-
-    form.reset();
-    onOpenChange(false);
-
-    table.resetColumnFilters();
-    table.setGlobalFilter("");
-    table.resetSorting();
-    table.reset();
   });
 
   useEffect(() => {
-    if (submitState?.status === "error") {
+    if (!submitState || handledStateRef.current === submitState) {
+      return;
+    }
+    handledStateRef.current = submitState;
+
+    if (submitState.status === "error") {
       toast.error("Asset Error", {
-        description: submitState?.errors,
+        description: submitState.errors,
       });
-      refetch();
     }
 
-    if (submitState?.status === "success") {
-      refetch();
+    if (submitState.status === "success") {
       toast.success(`Asset ${isEdit ? "updated" : "created"} successfully`);
+      form.reset();
+      onOpenChange(false);
+      table.resetColumnFilters();
+      table.setGlobalFilter("");
+      table.resetSorting();
+      table.reset();
+      refetch();
     }
-  }, [submitState, isEdit, refetch]);
+  }, [submitState, isEdit, refetch, form, onOpenChange, table]);
+
+  const selectedType = form.watch("type");
+  const symbolPlaceholder =
+    selectedType === "FOREX"
+      ? "e.g. USD/IDR"
+      : selectedType === "CRYPTO"
+        ? "e.g. BTC/USD"
+        : selectedType === "STOCK"
+          ? "e.g. AAPL (manual price default)"
+          : "Optional symbol or reference";
 
   const assetTypeOptions = [
     { value: "STOCK", label: "Stock" },
@@ -237,10 +251,13 @@ export function AssetsActionDialog<TData>({
                   form={form}
                   name="symbol"
                   label="Ticker / Symbol"
-                  placeholder="e.g. AAPL or BTC"
+                  placeholder={symbolPlaceholder}
                   type="text"
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                For FOREX or CRYPTO market price sync, use pairs like <span className="font-mono">USD/IDR</span> or <span className="font-mono">BTC/USD</span>. Stock symbols default to manual prices unless a stock provider is enabled.
+              </p>
               <div className="grid grid-cols-2 gap-4">
                 <FormInput
                   form={form}
@@ -292,7 +309,14 @@ export function AssetsActionDialog<TData>({
         </div>
         <ResponsiveDialogFooter>
           <Button type="submit" form="asset-form" disabled={submitPending}>
-            Save changes
+            {submitPending ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save changes"
+            )}
           </Button>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>

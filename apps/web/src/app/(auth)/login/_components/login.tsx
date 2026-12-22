@@ -85,17 +85,22 @@ export default function Login() {
                     placeholder="******"
                     type="password"
                   />
+                  <div className="flex justify-end">
+                    <Link
+                      href="/forgot-password"
+                      className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+                    >
+                      Forgot your password?
+                    </Link>
+                  </div>
                 </div>
                 <div className="flex flex-col gap-3">
-                  <Button type="submit" className="w-full">
+                  <Button type="submit" className="w-full" disabled={loginPending}>
                     {loginPending ? (
                       <Loader2 className="animate-spin" />
                     ) : (
                       "Login"
                     )}
-                  </Button>
-                  <Button variant="outline" className="w-full">
-                    Login with Google
                   </Button>
                 </div>
               </div>

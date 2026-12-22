@@ -13,7 +13,8 @@ import FormInput from "@/components/common/form-input";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { startTransition, useActionState, useEffect, useMemo } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { Table } from "@tanstack/react-table";
@@ -144,6 +145,7 @@ function RecurringTransactionsActionDialog<TData>({
     isEdit ? updateRecurringAction : createRecurringAction,
     null,
   );
+  const handledStateRef = useRef(submitState);
 
   const onSubmit = form.handleSubmit(async (data) => {
     const formData = new FormData();
@@ -159,29 +161,31 @@ function RecurringTransactionsActionDialog<TData>({
     startTransition(() => {
       recurringFormAction(formData);
     });
-
-    form.reset();
-    onOpenChange(false);
-
-    table.resetColumnFilters();
-    table.setGlobalFilter("");
-    table.resetSorting();
-    table.reset();
   });
 
   useEffect(() => {
-    if (submitState?.status === "error") {
+    if (!submitState || handledStateRef.current === submitState) {
+      return;
+    }
+    handledStateRef.current = submitState;
+
+    if (submitState.status === "error") {
       toast.error("Recurring Transaction Error", {
-        description: submitState?.errors,
+        description: submitState.errors,
       });
-      refetch();
     }
 
-    if (submitState?.status === "success") {
-      refetch();
+    if (submitState.status === "success") {
       toast.success(`Recurring Transaction ${isEdit ? "updated" : "created"} successfully`);
+      form.reset();
+      onOpenChange(false);
+      table.resetColumnFilters();
+      table.setGlobalFilter("");
+      table.resetSorting();
+      table.reset();
+      refetch();
     }
-  }, [submitState, isEdit, refetch]);
+  }, [submitState, isEdit, refetch, form, onOpenChange, table]);
 
   const periodOptions = [
     { value: "DAILY", label: "Daily" },
@@ -249,7 +253,14 @@ function RecurringTransactionsActionDialog<TData>({
         </div>
         <ResponsiveDialogFooter>
           <Button type="submit" form="recurring-transaction-form" disabled={submitPending}>
-            Save changes
+            {submitPending ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save changes"
+            )}
           </Button>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>

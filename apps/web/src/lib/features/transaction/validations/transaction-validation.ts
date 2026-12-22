@@ -15,17 +15,18 @@ export const transactionSchema = z.object({
     .min(1, "Type is required"),
   categoryId: z.preprocess(
     (value) => {
-      if (value === "" || value === null || value === undefined) {
+      if (
+        value === "" ||
+        value === null ||
+        value === undefined ||
+        value === "null"
+      ) {
         return undefined;
       }
       const parsed = Number(value);
-      return Number.isNaN(parsed) ? undefined : parsed;
+      return Number.isNaN(parsed) || parsed <= 0 ? undefined : parsed;
     },
-    z
-      .number({
-        message: "Category is required",
-      })
-      .min(1, "Category is required")
+    z.number().min(1).optional()
   ),
   recurringId: z.preprocess(
     (value) => {

@@ -9,7 +9,7 @@ export function FaqSection() {
   const faqs = [
     {
       q: "How does automatic bank integration work without login passwords?",
-      a: "Forward transaction alert emails or statement PDFs to your private alias, or set up mobile triggers. The parser extracts amounts, merchants, and dates automatically—no bank passwords or third-party credential access required.",
+      a: "Forward BCA transaction alert emails or upload BCA PDF statements, or configure Apple Shortcuts / custom webhooks for any bank or e-wallet. The parser extracts amounts, merchants, and dates automatically—no bank passwords required.",
     },
     {
       q: "What financial reports are included?",

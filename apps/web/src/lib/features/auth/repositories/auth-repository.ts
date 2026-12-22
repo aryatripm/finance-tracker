@@ -15,6 +15,8 @@ export interface AuthRepository {
   getUser(): Promise<WebResponse<UserResponse>>;
   parent(): Promise<WebResponse<Array<SidebarResponse>>>;
   changePassword(req: ChangePasswordRequest): Promise<WebResponse<{ message: string }>>;
+  forgotPassword(req: { email: string }): Promise<WebResponse<{ message: string }>>;
+  resetPassword(req: { token: string; newPassword: string; confirmPassword: string }): Promise<WebResponse<{ message: string }>>;
 }
 
 export default function authRepository(): AuthRepository {
@@ -71,6 +73,26 @@ export default function authRepository(): AuthRepository {
     return response;
   };
 
+  const forgotPassword = async (req: { email: string }): Promise<WebResponse<{ message: string }>> => {
+    const response = await httpClient.post<WebResponse<{ message: string }>>(
+      "auth/forgot-password",
+      req
+    );
+    return response;
+  };
+
+  const resetPassword = async (req: {
+    token: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<WebResponse<{ message: string }>> => {
+    const response = await httpClient.post<WebResponse<{ message: string }>>(
+      "auth/reset-password",
+      req
+    );
+    return response;
+  };
+
   return {
     login,
     register,
@@ -79,5 +101,7 @@ export default function authRepository(): AuthRepository {
     getUser,
     parent,
     changePassword,
+    forgotPassword,
+    resetPassword,
   };
 }

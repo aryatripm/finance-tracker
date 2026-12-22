@@ -1,98 +1,122 @@
 "use client";
 
 import { ColumnDef } from "@tanstack/react-table";
-import { Badge } from "@/components/ui/badge";
-import { TransactionIntegrationLogResponse } from "@/lib/features/transaction/models/transaction-integration-model";
-import { DataTableHeader } from "@/components/common/data-table-header";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Eye } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DataTableHeader } from "@/components/common/data-table-header";
+import { TransactionIntegrationLogResponse } from "@/lib/features/transaction/models/transaction-integration-model";
 
-export const logsColumns: ColumnDef<TransactionIntegrationLogResponse>[] = [
-  {
-    accessorKey: "id",
-    header: ({ column }) => (
-      <DataTableHeader column={column} title="Log ID" />
-    ),
-    cell: ({ row }) => <div className="w-[80px]">{row.getValue("id")}</div>,
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
-    accessorKey: "timestamp",
-    header: ({ column }) => (
-      <DataTableHeader column={column} title="Date" />
-    ),
-    cell: ({ row }) => {
-      let formattedDate = row.getValue("timestamp") as string;
-      try {
-        const dateObj = new Date(formattedDate);
-        if (!isNaN(dateObj.getTime())) {
-          formattedDate = new Intl.DateTimeFormat("en-ID", {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(dateObj);
-        }
-      } catch (e) {
-        // Fallback to raw string
-      }
-      return <div>{formattedDate}</div>;
+const SOURCE_LABELS: Record<string, string> = {
+  BCA_EMAIL: "BCA Email",
+  GMAIL_VERIFICATION: "Gmail Verify",
+  WEBHOOK_SHORTCUT: "iOS Shortcut",
+  EMAIL_FORWARD: "Email Forward",
+};
+
+export function toReadableLogSummary(content: string): string {
+  if (!content) return "-";
+  return content
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function createLogsColumns(
+  onInspectLog: (log: TransactionIntegrationLogResponse) => void
+): ColumnDef<TransactionIntegrationLogResponse>[] {
+  return [
+    {
+      accessorKey: "id",
+      header: ({ column }) => <DataTableHeader column={column} title="Log ID" />,
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-muted-foreground">#{row.getValue("id")}</span>
+      ),
+      enableHiding: false,
     },
-  },
-  {
-    accessorKey: "sender",
-    header: ({ column }) => (
-      <DataTableHeader column={column} title="Sender" />
-    ),
-    cell: ({ row }) => <div>{row.getValue("sender") || "-"}</div>,
-  },
-  {
-    accessorKey: "status",
-    header: ({ column }) => (
-      <DataTableHeader column={column} title="Status" />
-    ),
-    cell: ({ row }) => {
-      const status = row.getValue("status") as string;
-      const isSuccess = status?.toLowerCase() === "success" || status?.toLowerCase() === "active";
-      return (
-        <Badge variant={isSuccess ? "default" : "destructive"} className="capitalize">
-          {status || "Unknown"}
-        </Badge>
-      );
+    {
+      accessorKey: "timestamp",
+      header: ({ column }) => <DataTableHeader column={column} title="Date" />,
+      cell: ({ row }) => {
+        const raw = row.getValue("timestamp") as string;
+        if (!raw) return <span>-</span>;
+        const dateObj = new Date(raw);
+        if (Number.isNaN(dateObj.getTime())) return <span>{raw}</span>;
+        return (
+          <span className="whitespace-nowrap text-xs">
+            {new Intl.DateTimeFormat(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            }).format(dateObj)}
+          </span>
+        );
+      },
     },
-  },
-  {
-    accessorKey: "content",
-    header: ({ column }) => (
-      <DataTableHeader column={column} title="Content" />
-    ),
-    cell: ({ row }) => {
-      const contentStr = row.getValue("content") as string;
-      if (!contentStr) return <div>-</div>;
-      return (
-        <div className="flex items-center gap-2">
-          <p className="line-clamp-2 text-sm text-muted-foreground max-w-[200px] md:max-w-[400px]">
-            {contentStr}
-          </p>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="ghost" size="icon" className="shrink-0 h-8 w-8">
-                <Eye className="h-4 w-4" />
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="w-[90vw] sm:max-w-[800px] max-h-[80vh] flex flex-col">
-              <DialogHeader>
-                <DialogTitle>Log Content Details</DialogTitle>
-              </DialogHeader>
-              <div className="flex-1 overflow-auto bg-muted p-4 rounded-md mt-2">
-                <pre className="text-sm whitespace-pre-wrap break-all font-mono">
-                  {contentStr}
-                </pre>
-              </div>
-            </DialogContent>
-          </Dialog>
+    {
+      accessorKey: "source",
+      header: ({ column }) => <DataTableHeader column={column} title="Source" />,
+      cell: ({ row }) => {
+        const source = row.getValue("source") as string | null | undefined;
+        const label = (source && SOURCE_LABELS[source]) || row.original.integrationName || "-";
+        return <Badge variant="outline" className="font-normal">{label}</Badge>;
+      },
+    },
+    {
+      accessorKey: "sender",
+      header: ({ column }) => <DataTableHeader column={column} title="Sender" />,
+      cell: ({ row }) => (
+        <div className="max-w-[180px] truncate text-xs" title={String(row.getValue("sender") || "")}>
+          {row.getValue("sender") || "-"}
         </div>
-      );
+      ),
     },
-  },
-];
+    {
+      accessorKey: "status",
+      header: ({ column }) => <DataTableHeader column={column} title="Status" />,
+      cell: ({ row }) => {
+        const status = ((row.getValue("status") as string) || "UNKNOWN").toUpperCase();
+        const isSuccess = status === "SUCCESS" || status === "ACTIVE";
+        const isSkipped = status === "SKIPPED" || status === "PAUSED";
+        return (
+          <Badge
+            variant={isSuccess ? "default" : isSkipped ? "secondary" : "destructive"}
+            className="text-xs"
+          >
+            {status}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: "content",
+      header: ({ column }) => <DataTableHeader column={column} title="Summary" />,
+      enableSorting: false,
+      cell: ({ row }) => {
+        const contentStr = (row.getValue("content") as string) || "";
+        if (!contentStr) return <span>-</span>;
+        const readable = toReadableLogSummary(contentStr);
+        return (
+          <div className="flex items-center justify-between gap-2">
+            <p className="line-clamp-2 max-w-[220px] text-xs text-muted-foreground md:max-w-[360px]">
+              {readable}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onInspectLog(row.original)}
+              aria-label={`Inspect log #${row.original.id}`}
+              className="h-8 w-8 shrink-0"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+}

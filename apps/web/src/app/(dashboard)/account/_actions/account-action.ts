@@ -38,7 +38,7 @@ export async function getAllAPIKeys(
       page,
       size,
       parseSortingState(sorting),
-      parseFiltersState(columnFilters, globalFilter, ["name", "path", "icon", "parent.name"]),
+      parseFiltersState(columnFilters, globalFilter, ["name"]),
     );
 
     if (res.errors) {

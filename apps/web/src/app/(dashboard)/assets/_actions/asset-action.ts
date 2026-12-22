@@ -181,3 +181,24 @@ export async function deleteAssetAction(id: number) {
     };
   }
 }
+
+export async function refreshAssetPricesAction(force: boolean = true) {
+  try {
+    const res = await assetRepository().refreshPrices(force);
+
+    if (res.errors) {
+      throw new Error(res.errors);
+    }
+
+    return {
+      data: res.data,
+      status: "success" as const,
+    };
+  } catch (error) {
+    console.error("Refresh Asset Prices Action Error:", error);
+    return {
+      message: error instanceof Error ? error.message : "Unknown error",
+      status: "error" as const,
+    };
+  }
+}

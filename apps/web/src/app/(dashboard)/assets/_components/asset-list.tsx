@@ -16,12 +16,12 @@ import {
 import { DataTableToolbar } from "@/components/common/data-table-toolbar";
 import { DataTablePagination } from "@/components/common/data-table-pagination";
 import { cn } from "@/lib/utils";
-import { getAssetsList, getAssetSummary } from "../_actions/asset-action";
+import { getAssetsList, getAssetSummary, refreshAssetPricesAction } from "../_actions/asset-action";
 import { assetColumns } from "./asset-columns";
 import { AssetsDialog } from "./asset-dialog";
 import AssetsPrimaryAction from "./asset-primary-action";
 import { Badge } from "@/components/ui/badge";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { Info, TrendingDown, TrendingUp } from "lucide-react";
 
 export default function AssetsList() {
   const {
@@ -38,6 +38,7 @@ export default function AssetsList() {
     globalFilter,
     setGlobalFilter,
   } = useDataTable();
+  const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
 
   const {
     data: assets,
@@ -108,18 +109,77 @@ export default function AssetsList() {
     onGlobalFilterChange: setGlobalFilter,
   });
 
+  const handleRefreshPrices = async () => {
+    setIsRefreshingPrices(true);
+    try {
+      const res = await refreshAssetPricesAction(true);
+      if (res.status === "error" || !res.data) {
+        toast.error("Refresh Prices Failed", {
+          description:
+            res.status === "error"
+              ? res.message
+              : "Failed to refresh asset market prices.",
+        });
+        return;
+      }
+
+      const {
+        totalEligible,
+        updatedCount,
+        unchangedCount,
+        skippedCount,
+        providersUsed,
+      } = res.data;
+
+      if (totalEligible === 0) {
+        toast.info("No trackable symbols found", {
+          description:
+            "Add a symbol (e.g. BTC/USD or USD/IDR) to an asset to refresh market prices.",
+        });
+      } else {
+        const providerNote =
+          providersUsed.length > 0 ? ` via ${providersUsed.join(", ")}` : "";
+        toast.success("Market prices synced", {
+          description: `${updatedCount} updated, ${unchangedCount} unchanged, ${skippedCount} skipped${providerNote}.`,
+        });
+      }
+
+      await Promise.all([refetch(), refetchSummary()]);
+    } finally {
+      setIsRefreshingPrices(false);
+    }
+  };
+
   return (
     <div className={cn('max-sm:has-[div[role="toolbar"]]:mb-16', "flex flex-1 flex-col gap-4")}>
       <div className="flex flex-1 flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 *:data-[slot=card]:shadow-xs py-4 md:grid-cols-2 lg:grid-cols-4 sm:grid-cols-1">
-            {/* format helpers */}
-            {/* eslint-disable-next-line react-hooks/rules-of-hooks */}
-            {/** Using inline helpers here keeps the card blocks concise. */}
             {
               (() => {
-                const fmtCurrency = (v?: number) =>
-                  new Intl.NumberFormat('id-ID', { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(v ?? 0);
+                const summaryCurrencies = summary?.data?.currencies ?? [];
+                const hasMixedCurrencies = Boolean(summary?.data?.hasMixedCurrencies);
+                const summaryCurrency = summaryCurrencies.length === 1 ? summaryCurrencies[0] : "IDR";
+
+                const fmtCurrency = (v?: number) => {
+                  const value = v ?? 0;
+                  if (hasMixedCurrencies) {
+                    return new Intl.NumberFormat("en-US", {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 2,
+                    }).format(value);
+                  }
+                  try {
+                    const locale = summaryCurrency === "IDR" ? "id-ID" : "en-US";
+                    return new Intl.NumberFormat(locale, {
+                      style: "currency",
+                      currency: summaryCurrency,
+                      maximumFractionDigits: summaryCurrency === "IDR" ? 0 : 2,
+                    }).format(value);
+                  } catch {
+                    return `${summaryCurrency} ${value.toLocaleString()}`;
+                  }
+                };
 
                 const fmtPercent = (v?: number) => `${(v ?? 0).toFixed(2)}%`;
 
@@ -152,9 +212,11 @@ export default function AssetsList() {
                       </CardHeader>
                       <CardFooter className="flex-col items-start gap-1.5 text-sm">
                         <div className="line-clamp-1 flex gap-2 font-medium">
-                          Current market value of all assets
+                          Current portfolio valuation
                         </div>
-                        <div className="text-muted-foreground">Real-time prices where available</div>
+                        <div className="text-muted-foreground">
+                          Based on latest saved or refreshed market prices
+                        </div>
                       </CardFooter>
                     </Card>
 
@@ -204,13 +266,24 @@ export default function AssetsList() {
               })()
             }
           </div>
+          {summary?.data?.hasMixedCurrencies && (
+            <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span>
+                Mixed currencies detected ({summary.data.currencies?.join(", ")}). Portfolio summary totals sum raw amounts without FX conversion; each table row displays values in that asset&apos;s currency.
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Asset</h2>
             <p className="text-muted-foreground">Here&apos;s a list of your assets!</p>
           </div>
-          <AssetsPrimaryAction />
+          <AssetsPrimaryAction
+            onRefreshPrices={handleRefreshPrices}
+            isRefreshingPrices={isRefreshingPrices}
+          />
         </div>
         <DataTableToolbar table={table} />
         <DataTable table={table} isLoading={isLoading} />
@@ -221,7 +294,13 @@ export default function AssetsList() {
           refetch={refetch}
         /> */}
       </div>
-      <AssetsDialog table={table} refetch={refetch} />
+      <AssetsDialog
+        table={table}
+        refetch={() => {
+          refetch();
+          refetchSummary();
+        }}
+      />
     </div>
   );
 }

@@ -4,6 +4,9 @@ export type TransactionOverviewResponse = {
   totalTodayTransactions: number;
   totalTodayIncome: string;
   totalTodayExpense: string;
+  yesterdayTransactions?: number;
+  yesterdayIncome?: string;
+  yesterdayExpense?: string;
   categories: Array<{
     id: number;
     name: string;

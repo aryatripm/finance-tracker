@@ -28,7 +28,7 @@ export function BankSyncSection() {
             Log transactions automatically, without sharing bank passwords.
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground mt-3">
-            Capture spending directly from email statements, mobile alerts, or direct statement uploads. 100% private, seamless, and compatible with any bank or e-wallet.
+            Capture spending automatically from BCA notification emails, Apple Pay / iOS Shortcut webhooks for any bank or e-wallet, or direct BCA PDF statement uploads.
           </p>
         </div>
 
@@ -47,19 +47,19 @@ export function BankSyncSection() {
                 Auto-Parse via Email Forward
               </h3>
               <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                Forward bank notification emails or monthly statements to your private alias. Transactions are instantly extracted, categorized, and added to your ledger.
+                Forward BCA transaction notification emails to your private alias. Transactions are automatically extracted, categorized, and added to your ledger.
               </p>
 
               {/* Alias Code Box */}
               <div className="mt-6 bg-muted/60 border border-border/60 rounded-lg p-3.5 font-mono text-xs text-foreground flex items-center justify-between gap-2">
                 <div className="truncate">
-                  <span className="text-muted-foreground mr-1">Forward to:</span>
-                  <span className="font-semibold">{aliasEmail}</span>
+                  <span className="text-muted-foreground mr-1">Supported:</span>
+                  <span className="font-semibold">BCA • {aliasEmail}</span>
                 </div>
                 <button
                   onClick={handleCopy}
                   className="p-1.5 rounded hover:bg-background text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                  aria-label="Copy forwarding alias"
+                  aria-label="Copy forwarding alias template"
                 >
                   {copied ? (
                     <Check className="size-4 text-success" />
@@ -163,7 +163,7 @@ export function BankSyncSection() {
             </div>
           </div>
           <div className="font-mono text-xs font-semibold px-3 py-1 rounded-full bg-muted border border-border text-muted-foreground whitespace-nowrap self-start sm:self-auto">
-            100% GLOBAL BANK COMPATIBLE
+            NON-CUSTODIAL • ZERO BANK CREDENTIALS
           </div>
         </div>
       </div>

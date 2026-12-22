@@ -21,6 +21,8 @@ export type AssetResponse = {
   currency?: string;
   purchaseDate?: string;
   notes?: string;
+  priceProvider?: string;
+  lastPriceSyncedAt?: string;
 
   // Computed fields from backend
   totalCost: number;
@@ -47,7 +49,18 @@ export type AssetSummaryResponse = {
   totalValue: number;
   totalProfitLoss: number;
   totalProfitLossPercentage: number;
+  currencies?: string[];
+  hasMixedCurrencies?: boolean;
   breakdown: AssetTypeBreakdown[];
+};
+
+export type AssetPriceRefreshResponse = {
+  totalEligible: number;
+  updatedCount: number;
+  unchangedCount: number;
+  skippedCount: number;
+  providersUsed: string[];
+  updatedAssets: AssetResponse[];
 };
 
 export type CreateAssetRequest = {

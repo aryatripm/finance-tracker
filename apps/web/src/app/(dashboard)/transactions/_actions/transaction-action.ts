@@ -116,13 +116,17 @@ export async function getAllCategories(
 
 export async function createTransactionAction(_prevState: any, formData: FormData) {
   try {
+    const rawCategoryId = formData.get("categoryId");
+    const rawRecurringId = formData.get("recurringId");
     const requestData = transactionSchema.safeParse({
       description: formData.get("description") as string,
       amount: formData.get("amount") as string,
       date: formData.get("date") as string,
       type: formData.get("type") as string,
-      categoryId: Number(formData.get("categoryId")),
-      recurringId: formData.get("recurringId") ? Number(formData.get("recurringId")) : undefined,
+      categoryId:
+        rawCategoryId && rawCategoryId !== "null" ? Number(rawCategoryId) : undefined,
+      recurringId:
+        rawRecurringId && rawRecurringId !== "null" ? Number(rawRecurringId) : undefined,
       isEdit: false,
     });
 
@@ -182,15 +186,23 @@ export async function createBulkTransactionAction(
 
 export async function updateTransactionAction(_prevState: any, formData: FormData) {
   try {
+    const rawCategoryId = formData.get("categoryId");
+    const rawRecurringId = formData.get("recurringId");
     const requestData = transactionSchema.safeParse({
       description: formData.get("description") as string,
       amount: formData.get("amount") as string,
       date: formData.get("date") as string,
       type: formData.get("type") as string,
-      categoryId: Number(formData.get("categoryId")),
-      recurringId: formData.get("recurringId") ? Number(formData.get("recurringId")) : undefined,
+      categoryId:
+        rawCategoryId && rawCategoryId !== "null" ? Number(rawCategoryId) : undefined,
+      recurringId:
+        rawRecurringId && rawRecurringId !== "null" ? Number(rawRecurringId) : undefined,
       isEdit: true,
     });
+
+    if (!requestData.success) {
+      throw new Error(requestData.error.message);
+    }
 
     const res = await transactionRepository().update(
       requestData.data,
@@ -208,7 +220,7 @@ export async function updateTransactionAction(_prevState: any, formData: FormDat
   } catch (error) {
     console.error("JWT Update Transaction Action Error:", error);
     return {
-      message: error instanceof Error ? error.message : "Unknown error",
+      errors: error instanceof Error ? error.message : "Unknown error",
       status: "error",
     };
   }

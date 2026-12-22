@@ -132,3 +132,64 @@ export async function logoutAction() {
   }
   redirect("/login");
 }
+
+export async function forgotPasswordAction(_prevState: any, formData: FormData) {
+  try {
+    const email = (formData.get("email") as string)?.trim();
+    if (!email) {
+      throw new Error("Email is required");
+    }
+
+    const { data, errors } = await authRepository().forgotPassword({ email });
+    if (errors) {
+      throw new Error(errors);
+    }
+
+    return {
+      status: "success" as const,
+      message:
+        data?.message ||
+        "If an account with that email exists, a password reset link has been sent.",
+    };
+  } catch (error) {
+    console.error("Forgot Password Action Error:", error);
+    return {
+      status: "error" as const,
+      message: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+}
+
+export async function resetPasswordAction(_prevState: any, formData: FormData) {
+  try {
+    const token = (formData.get("token") as string)?.trim();
+    const newPassword = formData.get("newPassword") as string;
+    const confirmPassword = formData.get("confirmPassword") as string;
+
+    if (!token || !newPassword || !confirmPassword) {
+      throw new Error("All fields are required");
+    }
+
+    const { data, errors } = await authRepository().resetPassword({
+      token,
+      newPassword,
+      confirmPassword,
+    });
+
+    if (errors) {
+      throw new Error(errors);
+    }
+
+    return {
+      status: "success" as const,
+      message:
+        data?.message || "Password has been reset successfully. You can now log in.",
+    };
+  } catch (error) {
+    console.error("Reset Password Action Error:", error);
+    return {
+      status: "error" as const,
+      message: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+}

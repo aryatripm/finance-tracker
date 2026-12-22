@@ -12,7 +12,8 @@ import FormInput from "@/components/common/form-input";
 import { Button } from "@/components/ui/button";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { Table } from "@tanstack/react-table";
@@ -184,6 +185,7 @@ export function TransactionsActionDialog<TData>({
     isEdit ? updateTransactionAction : createTransactionAction,
     null,
   );
+  const handledStateRef = useRef(submitState);
 
   const onSubmit = form.handleSubmit(async (data) => {
     const formData = new FormData();
@@ -201,29 +203,31 @@ export function TransactionsActionDialog<TData>({
     startTransition(() => {
       transactionsFormAction(formData);
     });
-
-    form.reset();
-    onOpenChange(false);
-
-    table.resetColumnFilters();
-    table.setGlobalFilter("");
-    table.resetSorting();
-    table.reset();
   });
 
   useEffect(() => {
-    if (submitState?.status === "error") {
+    if (!submitState || handledStateRef.current === submitState) {
+      return;
+    }
+    handledStateRef.current = submitState;
+
+    if (submitState.status === "error") {
       toast.error("Transaction Error", {
-        description: submitState?.errors,
+        description: submitState.errors,
       });
-      refetch();
     }
 
-    if (submitState?.status === "success") {
-      refetch();
+    if (submitState.status === "success") {
       toast.success(`Transaction ${isEdit ? "updated" : "created"} successfully`);
+      form.reset();
+      onOpenChange(false);
+      table.resetColumnFilters();
+      table.setGlobalFilter("");
+      table.resetSorting();
+      table.reset();
+      refetch();
     }
-  }, [submitState, isEdit, refetch]);
+  }, [submitState, isEdit, refetch, form, onOpenChange, table]);
 
   const { data: transactionCategories } = useQuery({
     queryKey: ["transactionCategories"],
@@ -327,8 +331,8 @@ export function TransactionsActionDialog<TData>({
               <FormInput
                 form={form}
                 name="categoryId"
-                label="Category"
-                placeholder="Select category"
+                label="Category (Optional)"
+                placeholder="Select category (optional)"
                 type="select"
                 selectOptions={categoriesOptions}
               />
@@ -345,7 +349,14 @@ export function TransactionsActionDialog<TData>({
         </div>
         <ResponsiveDialogFooter>
           <Button type="submit" form="transaction-form" disabled={submitPending}>
-            Save changes
+            {submitPending ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save changes"
+            )}
           </Button>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
@@ -416,12 +427,11 @@ export function TransactionImportDialog<TData>({
             amount: x.transaction.amount,
             type: x.transaction.type,
             date: x.transaction.date,
-            categoryId: x.transaction?.category?.id ?? 0,
+            categoryId: x.transaction?.category?.id || undefined,
           })),
       );
     });
 
-    setTempTransactions([]);
     form.reset();
   };
 
