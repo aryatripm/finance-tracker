@@ -4,7 +4,7 @@ Next.js web application for Finance Tracker.
 
 ## Migration Source
 
-Migrated from `aryatripm-frontend` — includes `financial-tracker` (landing page), `(auth)`, `(dashboard)` (`dashboard`, `transactions` + sub-routes, `assets`, `account`, `users`, `roles`, `menus`, `modules`, `monitoring`), `api/` preview proxies, `components/`, `hooks/`, `lib/`, and `middlewares/`.
+Migrated from `aryatripm-frontend` — includes `(marketing)` landing page (`/`, `/financial-tracker`), `(auth)` (`/login`, `/register`, `/forgot-password`, `/reset-password`), `(dashboard)` (role-aware `/dashboard`, `transactions` + sub-routes including `integrations`, `assets` with market price refresh, `account` with API keys & appearance preferences, `users`, `roles`, `menus`, `modules`, `monitoring`), `/403`, `api/` preview proxies, `components/`, `hooks/`, `lib/`, and `middlewares/`.
 
 Excluded modules: `(blog)`, `blog-management`, `(church)`, `notes`, `portfolio`, `(landing)`.
 

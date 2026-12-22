@@ -38,11 +38,11 @@ This document describes the architecture of the Finance Tracker monorepo across 
 
 ## Monorepo Structure
 
-| App | Technology | Description |
-|-----|-----------|-------------|
-| `apps/web` | Next.js 16, React 19, TypeScript | Web application with marketing landing page, auth, transaction & asset dashboard, reports, RBAC, and monitoring |
-| `apps/api` | Spring Boot 3.5, Java 21 | REST API server handling auth, transactions, bank statement parsing, assets, webhooks, RBAC, file/R2 storage, and audit logs |
-| `apps/ios` | Swift 6+, SwiftUI | Native iOS application using MVVM architecture for transactions, budgets, recurring items, reports, and asset tracking |
+| App        | Technology                       | Description                                                                                                                  |
+| ---------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web` | Next.js 16, React 19, TypeScript | Web application with marketing landing page, auth, transaction & asset dashboard, reports, RBAC, and monitoring              |
+| `apps/api` | Spring Boot 3.5, Java 21         | REST API server handling auth, transactions, bank statement parsing, assets, webhooks, RBAC, file/R2 storage, and audit logs |
+| `apps/ios` | Swift 6+, SwiftUI                | Native iOS application using MVVM architecture for transactions, budgets, recurring items, reports, and asset tracking       |
 
 ## Module Architecture
 
@@ -58,11 +58,11 @@ com.financetracker (migrated from com.aryatripm.backend)/
 ├── error/                # GlobalExceptionHandler, custom 401/403/error handlers
 ├── util/                 # JWT & API key auth filters, RequestLoggingFilter, WebResponse, PagingResponse, QueryHelper
 └── features/
-    ├── transaction/      # Transactions, categories, budgets, recurring rules, reports, integrations & BCA parsers
-    ├── asset/            # Financial assets tracking & AlphaVantage market integration
+    ├── transaction/      # Transactions, categories, budgets, recurring rules, reports, overview metrics, integrations & BCA parsers
+    ├── asset/            # Financial assets tracking, mixed-currency summary, marketdata/ SPI & router
     ├── webhook/          # Email transaction & email forwarding webhooks
     ├── audit/            # Hibernate & AOP audit logging
-    ├── auth/             # Login, registration, JWT refresh & logout
+    ├── auth/             # Login, registration (duplicate email/username checks), JWT refresh, logout & single-use password reset (`EmailService`)
     ├── user/             # User management & profile endpoints
     ├── apikey/           # API key generation & revocation
     ├── file/             # Chunked local file uploads & preview
@@ -81,12 +81,12 @@ The Next.js web app uses the **App Router** with feature-based server actions, c
 src/
 ├── app/
 │   ├── (marketing)/              # Public Financial Tracker landing page (migrated from financial-tracker/)
-│   ├── (auth)/                   # Login & Register flows
+│   ├── (auth)/                   # Login, Register, Forgot Password & Reset Password flows
 │   ├── (dashboard)/              # Authenticated dashboard routes
-│   │   ├── dashboard/            # Dashboard home
+│   │   ├── dashboard/            # Role-aware dashboard home (pending access vs module quick links)
 │   │   ├── transactions/         # Transactions, overview, categories, recurring, reports, integrations
-│   │   ├── assets/               # Financial asset tracking
-│   │   ├── account/              # Profile, preferences & API key management
+│   │   ├── assets/               # Financial asset tracking & explicit market price refresh
+│   │   ├── account/              # Profile, security, appearance preferences & API key management
 │   │   ├── users/                # User management
 │   │   ├── roles/                # Role & permission management
 │   │   ├── menus/                # Sidebar menu configuration
@@ -153,16 +153,28 @@ PDF / Statement Upload → POST /api/v1/transactions/import
     → Response with import summary
 ```
 
+### Market Data Price Sync Flow
+
+```
+POST /api/v1/assets/refresh-prices
+    → AssetService.refreshPrices()
+    → MarketDataRouterService (in-memory TTL cache + per-AssetType provider chain)
+    → MarketDataProvider implementation (e.g., AlphaVantageMarketDataProvider)
+    → Update Asset currentPrice, priceProvider, and lastPriceSyncedAt
+```
+
+`GET /api/v1/assets/` and `GET /api/v1/assets/{id}` read directly from PostgreSQL without triggering synchronous external HTTP calls.
+
 ## Key Design Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Monorepo | npm workspaces (`apps/*`) | Unified repository for Web, API, and iOS with consistent CI, formatting, and documentation |
-| API framework | Spring Boot 3.5 (Java 21) | Strong typing, mature Spring Security & JPA ecosystem, Flyway database versioning |
-| Web framework | Next.js 16 (App Router) | Server Actions, React 19, Tailwind CSS v4, Turbopack |
-| iOS architecture | MVVM + SwiftUI | Native declarative UI, zero external package dependencies, protocol-based DI & testable view models |
-| Database | PostgreSQL + Flyway | ACID compliance for financial records and versioned SQL migrations |
-| Auth & Authorization | JWT + API Keys + RBAC | Stateless Bearer auth for web/iOS, `X-API-KEY` for webhooks, granular module permissions |
+| Decision             | Choice                    | Rationale                                                                                           |
+| -------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| Monorepo             | npm workspaces (`apps/*`) | Unified repository for Web, API, and iOS with consistent CI, formatting, and documentation          |
+| API framework        | Spring Boot 3.5 (Java 21) | Strong typing, mature Spring Security & JPA ecosystem, Flyway database versioning                   |
+| Web framework        | Next.js 16 (App Router)   | Server Actions, React 19, Tailwind CSS v4, Turbopack                                                |
+| iOS architecture     | MVVM + SwiftUI            | Native declarative UI, zero external package dependencies, protocol-based DI & testable view models |
+| Database             | PostgreSQL + Flyway       | ACID compliance for financial records and versioned SQL migrations                                  |
+| Auth & Authorization | JWT + API Keys + RBAC     | Stateless Bearer auth for web/iOS, `X-API-KEY` for webhooks, granular module permissions            |
 
 ## Security Considerations
 
@@ -174,6 +186,9 @@ PDF / Statement Upload → POST /api/v1/transactions/import
 ---
 
 For further details, see:
+
 - [API Documentation](../api/README.md)
 - [Development Guide](../guides/DEVELOPMENT.md)
+- [Email Forwarding Workers Guide](../guides/EMAIL_FORWARDING_WORKERS.md)
+- [Modular Market Data Providers Guide](../guides/MARKET_DATA_PROVIDERS.md)
 - [Migration Guide](../guides/MIGRATION.md)

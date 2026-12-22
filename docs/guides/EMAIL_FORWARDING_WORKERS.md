@@ -23,6 +23,7 @@ You can run this relay **for free** using either **Cloudflare Email Workers** (m
   ```
 
 Currently supported inbound emails:
+
 - **Gmail Forwarding Verification** (`forwarding-noreply@google.com`)
 - **BCA Transaction Notifications** (sender containing `bca`, e.g. `bca@bca.co.id`, `informasi@bca.co.id`)
 
@@ -33,11 +34,13 @@ Currently supported inbound emails:
 Cloudflare Email Routing + Email Workers provides a generous free tier without managing a mail server.
 
 ### 1. Enable Email Routing
+
 1. Open your domain in the **Cloudflare Dashboard**.
 2. Go to **Email → Email Routing → Routing rules**.
 3. Enable Email Routing (Cloudflare automatically adds the required MX and TXT records).
 
 ### 2. Create the Email Worker
+
 Go to **Workers & Pages → Create → Create Worker**, or deploy via `wrangler`:
 
 ```toml
@@ -55,37 +58,35 @@ ALLOWED_LOCAL_PREFIX = "mail+"
 // src/index.js
 export default {
   async email(message, env) {
-    const recipient = (message.to || "").toLowerCase();
-    const localPart = recipient.split("@")[0] || "";
-    const prefix = (env.ALLOWED_LOCAL_PREFIX || "mail+").toLowerCase();
+    const recipient = (message.to || '').toLowerCase();
+    const localPart = recipient.split('@')[0] || '';
+    const prefix = (env.ALLOWED_LOCAL_PREFIX || 'mail+').toLowerCase();
 
     if (!localPart.startsWith(prefix)) {
-      message.setReject("Unknown recipient");
+      message.setReject('Unknown recipient');
       return;
     }
 
     const apiKey = localPart.slice(prefix.length).trim();
     if (!apiKey) {
-      message.setReject("Missing integration key");
+      message.setReject('Missing integration key');
       return;
     }
 
     const rawContent = await new Response(message.raw).text();
 
     const response = await fetch(env.WEBHOOK_URL, {
-      method: "POST",
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "X-API-KEY": apiKey,
+        'Content-Type': 'application/json',
+        'X-API-KEY': apiKey,
       },
       body: JSON.stringify({ rawContent }),
     });
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
-      console.error(
-        `Webhook forwarding failed (${response.status}): ${errorText}`
-      );
+      const errorText = await response.text().catch(() => '');
+      console.error(`Webhook forwarding failed (${response.status}): ${errorText}`);
       // Do not bounce Gmail verification / bank alerts unless desired;
       // errors are logged in Cloudflare Worker logs and API Integration Logs.
     }
@@ -94,8 +95,9 @@ export default {
 ```
 
 ### 3. Bind Routing Rule to the Worker
+
 1. In Cloudflare **Email Routing → Routing rules**, either:
-   - Enable **Catch-all address** → **Action: Send to a Worker** → select `finance-tracker-email-worker` *(the worker rejects anything not starting with `mail+`)*, **or**
+   - Enable **Catch-all address** → **Action: Send to a Worker** → select `finance-tracker-email-worker` _(the worker rejects anything not starting with `mail+`)_, **or**
    - Route `mail@your-domain.com` to the Worker (Cloudflare Email Routing preserves `+subaddressing` in `message.to` for routed local parts).
 2. Send a test email or add your `mail+<apiKey>@your-domain.com` address in Gmail Forwarding Settings.
 
@@ -106,11 +108,13 @@ export default {
 If you already run a Linux VPS with port `25` inbound open, you can use **Postfix** with a small Python pipe transport.
 
 ### 1. Install Postfix & Configure `+` Subaddressing
+
 ```bash
 sudo apt-get update && sudo apt-get install -y postfix python3
 ```
 
 Edit `/etc/postfix/main.cf`:
+
 ```ini
 myhostname = mail.your-domain.com
 mydestination = $myhostname, localhost.localdomain, localhost
@@ -119,11 +123,13 @@ virtual_alias_maps = regexp:/etc/postfix/virtual_regexp
 ```
 
 Create `/etc/postfix/virtual_regexp` to route `mail+<anything>@your-domain.com` to a dedicated local pipe alias `financetracker`:
+
 ```text
 /^mail\+(.+)@your-domain\.com$/   financetracker+$1@localhost
 ```
 
 Add the pipe transport in `/etc/postfix/master.cf` (or use `/etc/aliases` with a dedicated system user `financetracker`):
+
 ```ini
 # /etc/postfix/master.cf
 financetracker-pipe unix - n n - - pipe
@@ -131,15 +137,19 @@ financetracker-pipe unix - n n - - pipe
 ```
 
 Or using `/etc/postfix/transport`:
+
 ```text
 # /etc/postfix/main.cf
 transport_maps = regexp:/etc/postfix/transport_regexp
 ```
+
 ```text
 # /etc/postfix/transport_regexp
 /^mail\+(.+)@your-domain\.com$/   financetracker-pipe:
 ```
+
 And pass `${mailbox}` / `${extension}`:
+
 ```ini
 # /etc/postfix/master.cf
 financetracker-pipe unix - n n - - pipe
@@ -147,6 +157,7 @@ financetracker-pipe unix - n n - - pipe
 ```
 
 ### 2. Create the Relay Script (`/usr/local/bin/finance-forwarder.py`)
+
 ```python
 #!/usr/bin/env python3
 import json
@@ -200,6 +211,7 @@ if __name__ == "__main__":
 ```
 
 Make it executable and reload Postfix:
+
 ```bash
 sudo chmod +x /usr/local/bin/finance-forwarder.py
 sudo systemctl reload postfix

@@ -18,20 +18,20 @@ Track transactions, manage budgets, monitor cashflow, automate bank statement im
 
 ## ✨ Features
 
-| Feature | Web | API | iOS |
-|---|:---:|:---:|:---:|
-| Transaction Logging & Bulk Actions | ✅ | ✅ | ✅ |
-| Categories & Auto-Categorization | ✅ | ✅ | ✅ |
-| Category Budget Tracking | ✅ | ✅ | ✅ |
-| Recurring Transactions & Occurrence Calendar | ✅ | ✅ | ✅ |
-| Cashflow Reports & Analytics | ✅ | ✅ | ✅ |
-| Daily Cashflow Heatmap & Charts | ✅ | ✅ | — |
-| Bank Statement Import (BCA PDF & Email) | ✅ | ✅ | — |
-| Financial Asset Tracking & Market Lookup | ✅ | ✅ | ✅ |
-| Email-Forwarding & Shortcut Webhook Integrations | ✅ | ✅ | — |
-| Auth, RBAC (Users, Roles, Modules, Menus) & API Keys | ✅ | ✅ | ✅ |
-| Audit Logs & Server System Monitoring | ✅ | ✅ | — |
-| Chunked File Upload & Cloudflare R2 Storage | ✅ | ✅ | — |
+| Feature                                          | Web | API | iOS |
+| ------------------------------------------------ | :-: | :-: | :-: |
+| Transaction Logging & Bulk Actions               | ✅  | ✅  | ✅  |
+| Categories & Auto-Categorization                 | ✅  | ✅  | ✅  |
+| Category Budget Tracking                         | ✅  | ✅  | ✅  |
+| Recurring Transactions & Occurrence Calendar     | ✅  | ✅  | ✅  |
+| Cashflow Reports & Analytics                     | ✅  | ✅  | ✅  |
+| Daily Cashflow Heatmap & Charts                  | ✅  | ✅  |  —  |
+| Bank Statement Import (BCA PDF & Email)          | ✅  | ✅  |  —  |
+| Financial Asset Tracking & Modular Price Sync    | ✅  | ✅  | ✅  |
+| Email-Forwarding & Shortcut Webhook Integrations | ✅  | ✅  |  —  |
+| Auth (RBAC, API Keys & Email Password Reset)     | ✅  | ✅  | ✅  |
+| Audit Logs & Server System Monitoring            | ✅  | ✅  |  —  |
+| Chunked File Upload & Cloudflare R2 Storage      | ✅  | ✅  |  —  |
 
 ## 📦 Project Structure
 
@@ -44,7 +44,7 @@ finance-tracker/
 ├── docs/             # Project documentation
 │   ├── architecture/ # Architecture decisions & system overview
 │   ├── api/          # REST API reference documentation
-│   └── guides/       # Development & migration guides
+|   └── guides/       # Development, worker relay, market data & migration guides
 └── .github/          # CI/CD workflows, issue & PR templates
 ```
 
@@ -52,13 +52,13 @@ finance-tracker/
 
 ### Prerequisites
 
-| Tool | Version | Purpose |
-|------|---------|---------|
-| [Node.js](https://nodejs.org/) | ≥ 20.x | Web app & workspace tooling |
-| [npm](https://www.npmjs.com/) | ≥ 10.x | Package management |
-| [Java](https://www.oracle.com/java/) | 21 (GraalVM recommended) | API server |
-| [PostgreSQL](https://www.postgresql.org/) | ≥ 15 | Primary database |
-| [Xcode](https://developer.apple.com/xcode/) | ≥ 16 | iOS development |
+| Tool                                        | Version                  | Purpose                     |
+| ------------------------------------------- | ------------------------ | --------------------------- |
+| [Node.js](https://nodejs.org/)              | ≥ 20.x                   | Web app & workspace tooling |
+| [npm](https://www.npmjs.com/)               | ≥ 10.x                   | Package management          |
+| [Java](https://www.oracle.com/java/)        | 21 (GraalVM recommended) | API server                  |
+| [PostgreSQL](https://www.postgresql.org/)   | ≥ 15                     | Primary database            |
+| [Xcode](https://developer.apple.com/xcode/) | ≥ 16                     | iOS development             |
 
 ### Installation
 
@@ -81,6 +81,9 @@ npm run dev
 
 # Production build
 npm run build
+
+# Verify Web (lint, typecheck, build), API compile, and open-source hygiene
+npm run verify
 ```
 
 The web app will be available at `http://localhost:3000`.
@@ -142,12 +145,12 @@ This project follows a **monorepo** structure housing three applications backed 
 
 ### Tech Stack
 
-| Layer | Technology | Key Libraries |
-|---|---|---|
-| **Web** | Next.js 16, React 19, TypeScript | Tailwind CSS 4, shadcn/ui, TanStack Query & Table, Zustand, Recharts, Zod |
-| **API** | Spring Boot 3.5, Java 21 | Spring Security (JWT + API Key), Spring Data JPA, Flyway, PDFBox, AWS S3 SDK (R2), SpringDoc OpenAPI |
-| **iOS** | Swift 6+, SwiftUI | MVVM Architecture, Swift Concurrency (`async`/`await`), Keychain storage |
-| **Database** | PostgreSQL | Flyway schema migrations |
+| Layer        | Technology                       | Key Libraries                                                                                                     |
+| ------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Web**      | Next.js 16, React 19, TypeScript | Tailwind CSS 4, shadcn/ui, TanStack Query & Table, Zustand, Recharts, Zod                                         |
+| **API**      | Spring Boot 3.5, Java 21         | Spring Security (JWT + API Key), Spring Data JPA, Flyway, Spring Mail, PDFBox, AWS S3 SDK (R2), SpringDoc OpenAPI |
+| **iOS**      | Swift 6+, SwiftUI                | MVVM Architecture, Swift Concurrency (`async`/`await`), Keychain storage                                          |
+| **Database** | PostgreSQL                       | Flyway schema migrations                                                                                          |
 
 For detailed documentation, see [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md), [`docs/api/README.md`](docs/api/README.md), and [`docs/guides/`](docs/guides/).
 
@@ -172,13 +175,13 @@ We welcome contributions from the community! Please read our [Contributing Guide
 
 ### Branch Strategy
 
-| Branch | Purpose |
-|--------|---------|
-| `main` | Production-ready releases |
-| `dev` | Active development (default PR target) |
-| `feature/*` | New features |
-| `fix/*` | Bug fixes |
-| `docs/*` | Documentation updates |
+| Branch      | Purpose                                |
+| ----------- | -------------------------------------- |
+| `main`      | Production-ready releases              |
+| `dev`       | Active development (default PR target) |
+| `feature/*` | New features                           |
+| `fix/*`     | Bug fixes                              |
+| `docs/*`    | Documentation updates                  |
 
 ## 📄 License
 

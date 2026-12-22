@@ -71,15 +71,15 @@ cp apps/api/src/main/resources/application.properties.example \
 
 1. Make your changes in the appropriate `apps/` directory (`apps/web`, `apps/api`, or `apps/ios`)
 2. Write or update tests as needed
-3. Run linting, formatting, and tests:
+3. Run linting, verification, and tests:
    ```bash
-   npm run lint
+   npm run verify
    npm run format:check
-   npm run test
    ```
-4. For API changes, also run:
+4. For full API integration tests (requires PostgreSQL/Docker) or iOS builds, also run:
    ```bash
-   cd apps/api && ./mvnw verify
+   npm run test:api
+   npm run verify:ios
    ```
 
 ## Commit Messages
@@ -98,29 +98,29 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/) for consi
 
 ### Types
 
-| Type | Description |
-|------|-------------|
-| `feat` | A new feature |
-| `fix` | A bug fix |
-| `docs` | Documentation changes only |
-| `style` | Code style changes (formatting, semicolons, etc.) |
+| Type       | Description                                             |
+| ---------- | ------------------------------------------------------- |
+| `feat`     | A new feature                                           |
+| `fix`      | A bug fix                                               |
+| `docs`     | Documentation changes only                              |
+| `style`    | Code style changes (formatting, semicolons, etc.)       |
 | `refactor` | Code change that neither fixes a bug nor adds a feature |
-| `perf` | Performance improvement |
-| `test` | Adding or updating tests |
-| `build` | Build system or dependency changes |
-| `ci` | CI/CD configuration changes |
-| `chore` | Other changes that don't modify src or test files |
+| `perf`     | Performance improvement                                 |
+| `test`     | Adding or updating tests                                |
+| `build`    | Build system or dependency changes                      |
+| `ci`       | CI/CD configuration changes                             |
+| `chore`    | Other changes that don't modify src or test files       |
 
 ### Scopes
 
-| Scope | Description |
-|-------|-------------|
-| `web` | Web application (`apps/web`) |
-| `api` | API server (`apps/api`) |
-| `ios` | iOS app (`apps/ios`) |
+| Scope  | Description                           |
+| ------ | ------------------------------------- |
+| `web`  | Web application (`apps/web`)          |
+| `api`  | API server (`apps/api`)               |
+| `ios`  | iOS app (`apps/ios`)                  |
 | `docs` | Documentation (`docs/*`, root `*.md`) |
-| `ci` | CI/CD and DevOps (`.github/*`) |
-| `deps` | Dependency updates |
+| `ci`   | CI/CD and DevOps (`.github/*`)        |
+| `deps` | Dependency updates                    |
 
 ### Examples
 
