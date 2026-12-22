@@ -105,6 +105,12 @@ fastlane/screenshots/**/*.png
 fastlane/test_output
 
 # ---------------------
+# AI Agents & Skills
+# ---------------------
+AGENTS.md
+.agents/
+
+# ---------------------
 # Misc
 # ---------------------
 *.tsbuildinfo

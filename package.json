@@ -25,14 +25,28 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=apps/web --if-present",
-    "clean": "npm run clean --workspace=apps/web --if-present && rm -rf node_modules",
-    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build:web",
+    "build:api": "cd apps/api && ./mvnw package -DskipTests --batch-mode --no-transfer-progress",
+    "build:ios": "cd apps/ios && DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} xcodebuild build -project FinanceTracker.xcodeproj -scheme FinanceTracker -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO",
+    "build:web": "npm run build --workspace=apps/web",
+    "check:secrets": "node -e 'const fs=require(\"fs\"),path=require(\"path\");const skipDirs=new Set([\".git\",\"node_modules\",\".next\",\"target\",\"DerivedData\",\".agents\"]);const rules=[{name:\"JWT/AWS Key\",re:/08dffa7adc674d12|AKIA[0-9A-Z]{16}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY/},{name:\"Legacy domain\",re:/aryatripm\\.com|aryatripm-backend|aryatripm-frontend|aryatripm-ios/i},{name:\"Apple Dev Team\",re:/DEVELOPMENT_TEAM\\s*=/},{name:\"Excluded module import\",re:/features\\/(portfolio|note|church|blog)\\b|NoteRepository|ChurchService|BlogService|PortfolioService/}];const hits=[];function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(skipDirs.has(e.name))continue;const p=path.join(d,e.name);if(e.isDirectory()){walk(p);continue;}if(!/\\.(ts|tsx|js|mjs|java|swift|properties|yml|yaml|xml|pbxproj)$/.test(e.name))continue;const txt=fs.readFileSync(p,\"utf8\");txt.split(/\\r?\\n/).forEach((line,i)=>{for(const r of rules){if(r.re.test(line))hits.push(p+\":\"+(i+1)+\" [\"+r.name+\"]\");}});}}walk(\"apps\");if(hits.length){console.error(\"Hygiene check failed:\\n\"+hits.join(\"\\n\"));process.exit(1);}console.log(\"OK: apps/ clean of secrets, legacy domains, and excluded modules.\");'",
+    "clean": "npm run clean --workspace=apps/web --if-present && cd apps/api && ./mvnw clean --batch-mode --no-transfer-progress && rm -rf ../../node_modules",
+    "dev": "npm run dev:web",
+    "dev:api": "cd apps/api && ./mvnw spring-boot:run",
+    "dev:web": "npm run dev --workspace=apps/web",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "lint": "npm run lint --workspace=apps/web --if-present",
-    "test": "npm run test --workspace=apps/web --if-present",
-    "typecheck": "npm run typecheck --workspace=apps/web --if-present"
+    "test": "npm run test:web",
+    "test:api": "cd apps/api && ./mvnw verify --batch-mode --no-transfer-progress",
+    "test:api:unit": "cd apps/api && ./mvnw test -Dtest=R2ClientConfigTest,R2ControllerTest,R2ServiceTest --batch-mode --no-transfer-progress",
+    "test:web": "npm run test --workspace=apps/web --if-present",
+    "typecheck": "npm run typecheck --workspace=apps/web --if-present",
+    "verify": "npm run verify:web && npm run verify:api && npm run check:secrets",
+    "verify:all": "npm run verify && npm run verify:ios",
+    "verify:api": "cd apps/api && ./mvnw test-compile --batch-mode --no-transfer-progress",
+    "verify:ios": "npm run build:ios",
+    "verify:web": "npm run lint && npm run typecheck && npm run build:web"
   },
   "devDependencies": {
     "prettier": "^3.5.0"
