@@ -25,7 +25,7 @@ public class TransactionIntegrationLogController {
     public WebResponse<List<TransactionIntegrationLogResponse>> list(@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
                                                                      @RequestParam(value = "size", required = false, defaultValue = "10") Integer size,
                                                                      @RequestParam(value = "filter", required = false, defaultValue = "") String filter,
-                                                                     @RequestParam(value = "sort", required = false, defaultValue = "id") String sort,
+                                                                     @RequestParam(value = "sort", required = false, defaultValue = "id desc") String sort,
                                                                      Principal principal) {
         Page<TransactionIntegrationLogResponse> responses = transactionIntegrationLogService.list(page, size, filter, sort, principal);
         return WebResponse.<List<TransactionIntegrationLogResponse>>builder()

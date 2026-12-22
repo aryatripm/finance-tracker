@@ -55,10 +55,8 @@ public class TransactionCategoryService {
                 .budget(request.getBudget())
                 .build();
 
-        if (request.getParentId() != null) {
-            var parent = transactionCategoryRepository.findById(request.getParentId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Parent category not found")
-            );
+        if (request.getParentId() != null && request.getParentId() > 0) {
+            var parent = resolveOwnedParentCategory(request.getParentId(), user);
             transactionCategory.setParent(parent);
         }
 
@@ -71,7 +69,7 @@ public class TransactionCategoryService {
         var transactionCategory = transactionCategoryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Transaction category not found"));
 
-        User currentUser = (User) ((UsernamePasswordAuthenticationToken) user).getPrincipal();
+        User currentUser = resolveUser(user);
 
         if (!transactionCategory.getUser().getId().equals(currentUser.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to access this category");
@@ -143,7 +141,7 @@ public class TransactionCategoryService {
         var transactionCategory = transactionCategoryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Transaction category not found"));
 
-        User currentUser = (User) ((UsernamePasswordAuthenticationToken) user).getPrincipal();
+        User currentUser = resolveUser(user);
 
         if (!transactionCategory.getUser().getId().equals(currentUser.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to access this category");
@@ -157,10 +155,8 @@ public class TransactionCategoryService {
             transactionCategory.setIcon(request.getIcon());
         }
 
-        if (request.getParentId() != null) {
-            var parent = transactionCategoryRepository.findById(request.getParentId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Parent category not found")
-            );
+        if (request.getParentId() != null && request.getParentId() > 0) {
+            var parent = resolveOwnedParentCategory(request.getParentId(), currentUser);
             if (parent.getId().equals(transactionCategory.getId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A category cannot be its own parent");
             }
@@ -192,13 +188,28 @@ public class TransactionCategoryService {
         var transactionCategory = transactionCategoryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Transaction category not found"));
 
-        User currentUser = (User) ((UsernamePasswordAuthenticationToken) user).getPrincipal();
+        User currentUser = resolveUser(user);
 
         if (!transactionCategory.getUser().getId().equals(currentUser.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to access this category");
         }
 
         transactionCategoryRepository.delete(transactionCategory);
+    }
+
+    private User resolveUser(Principal principal) {
+        return userRepository.findByUsername(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+    }
+
+    private TransactionCategory resolveOwnedParentCategory(Integer parentId, User user) {
+        var parent = transactionCategoryRepository.findById(parentId).orElseThrow(
+                () -> new ResponseStatusException(NOT_FOUND, "Parent category not found")
+        );
+        if (parent.getUser() != null && !parent.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this parent category");
+        }
+        return parent;
     }
 
     private TransactionCategoryResponse toTransactionCategoryResponse(TransactionCategory transactionCategory) {
@@ -211,7 +222,9 @@ public class TransactionCategoryService {
                                 .id(transactionCategory.getUser().getId().toString())
                                 .username(transactionCategory.getUser().getUsername())
                                 .email(transactionCategory.getUser().getEmail())
-                                .role(RoleResponse.builder().id(transactionCategory.getUser().getRole().getId()).name(transactionCategory.getUser().getRole().getName()).build())
+                                .role(transactionCategory.getUser().getRole() != null
+                                        ? RoleResponse.builder().id(transactionCategory.getUser().getRole().getId()).name(transactionCategory.getUser().getRole().getName()).build()
+                                        : null)
                                 .build()
                 )
                 .budget(transactionCategory.getBudget() != null ? transactionCategory.getBudget().toPlainString() : null)
@@ -251,7 +264,9 @@ public class TransactionCategoryService {
                                 .id(transactionCategory.getUser().getId().toString())
                                 .username(transactionCategory.getUser().getUsername())
                                 .email(transactionCategory.getUser().getEmail())
-                                .role(RoleResponse.builder().id(transactionCategory.getUser().getRole().getId()).name(transactionCategory.getUser().getRole().getName()).build())
+                                .role(transactionCategory.getUser().getRole() != null
+                                        ? RoleResponse.builder().id(transactionCategory.getUser().getRole().getId()).name(transactionCategory.getUser().getRole().getName()).build()
+                                        : null)
                                 .build()
                 )
                 .budget(transactionCategory.getBudget() != null ? transactionCategory.getBudget().toPlainString() : null)

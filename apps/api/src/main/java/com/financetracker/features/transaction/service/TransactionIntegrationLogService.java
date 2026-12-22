@@ -3,6 +3,7 @@ package com.financetracker.features.transaction.service;
 import com.financetracker.features.transaction.model.TransactionIntegrationLog;
 import com.financetracker.features.transaction.model.TransactionIntegrationLogResponse;
 import com.financetracker.features.transaction.repository.TransactionIntegrationLogRepository;
+import com.financetracker.features.user.model.User;
 import com.financetracker.features.user.repository.UserRepository;
 import com.financetracker.util.QueryHelper;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -34,7 +36,7 @@ public class TransactionIntegrationLogService {
         Page<TransactionIntegrationLog> logs;
         Pageable pageable = PageRequest.of(page, size, queryHelper.buildSort(sort));
         Specification<TransactionIntegrationLog> spec = queryHelper.buildSpecification(filter, sort);
-        
+
         spec = spec.and(
                 (root, query, criteriaBuilder) ->
                         criteriaBuilder.equal(root.join("user").get("id"), user.getId())
@@ -53,6 +55,29 @@ public class TransactionIntegrationLogService {
         return new PageImpl<>(responses, pageable, logs.getTotalElements());
     }
 
+    public TransactionIntegrationLog recordLog(
+            User user,
+            String sender,
+            String content,
+            String status,
+            String integrationName,
+            String source,
+            Integer transactionId
+    ) {
+        return repository.save(
+                TransactionIntegrationLog.builder()
+                        .user(user)
+                        .sender(sender)
+                        .status(status)
+                        .timestamp(LocalDateTime.now())
+                        .content(content)
+                        .integrationName(integrationName)
+                        .source(source)
+                        .transactionId(transactionId)
+                        .build()
+        );
+    }
+
     private TransactionIntegrationLogResponse toResponse(TransactionIntegrationLog entity) {
         return TransactionIntegrationLogResponse.builder()
                 .id(entity.getId())
@@ -60,7 +85,10 @@ public class TransactionIntegrationLogService {
                 .sender(entity.getSender())
                 .content(entity.getContent())
                 .status(entity.getStatus())
-                .userId(entity.getUser().getId().toString())
+                .integrationName(entity.getIntegrationName())
+                .source(entity.getSource())
+                .transactionId(entity.getTransactionId())
+                .userId(entity.getUser() != null ? entity.getUser().getId().toString() : null)
                 .build();
     }
 }

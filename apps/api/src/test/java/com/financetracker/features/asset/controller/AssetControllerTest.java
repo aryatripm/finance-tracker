@@ -1,6 +1,9 @@
 package com.financetracker.features.asset.controller;
 
 import com.financetracker.BaseIntegrationTest;
+import com.financetracker.features.asset.marketdata.MarketDataRouterService;
+import com.financetracker.features.asset.marketdata.MarketQuoteRequest;
+import com.financetracker.features.asset.marketdata.MarketQuoteResult;
 import com.financetracker.features.asset.model.AssetType;
 import com.financetracker.features.asset.model.CreateAssetRequest;
 import com.financetracker.features.user.model.User;
@@ -11,12 +14,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,6 +41,9 @@ class AssetControllerTest extends BaseIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private MarketDataRouterService marketDataRouterService;
 
     private User testUser;
 
@@ -96,5 +109,39 @@ class AssetControllerTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/assets/999")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "testuser", roles = {"ADMIN"})
+    void testRefreshPricesEndpoint_ReturnsSummary() throws Exception {
+        CreateAssetRequest createRequest = CreateAssetRequest.builder()
+                .name("USD Cash")
+                .type(AssetType.FOREX)
+                .symbol("USD/IDR")
+                .quantity(new BigDecimal("100"))
+                .purchasePrice(new BigDecimal("15500"))
+                .currency("IDR")
+                .build();
+
+        mockMvc.perform(post("/api/v1/assets/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest)))
+                .andExpect(status().isOk());
+
+        when(marketDataRouterService.resolveQuote(any(MarketQuoteRequest.class), anyBoolean()))
+                .thenReturn(Optional.of(new MarketQuoteResult(
+                        new BigDecimal("16150.00"),
+                        "alphavantage",
+                        "USD/IDR",
+                        OffsetDateTime.now(ZoneOffset.UTC)
+                )));
+
+        mockMvc.perform(post("/api/v1/assets/refresh-prices?force=true")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalEligible").value(1))
+                .andExpect(jsonPath("$.data.updatedCount").value(1))
+                .andExpect(jsonPath("$.data.providersUsed[0]").value("alphavantage"))
+                .andExpect(jsonPath("$.data.updatedAssets[0].priceProvider").value("alphavantage"));
     }
 }

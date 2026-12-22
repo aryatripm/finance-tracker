@@ -5,6 +5,7 @@ import com.financetracker.features.apikey.model.CreateApiKeyRequest;
 import com.financetracker.features.apikey.service.ApiKeyService;
 import com.financetracker.util.PagingResponse;
 import com.financetracker.util.WebResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
@@ -25,8 +26,14 @@ public class ApiKeyController {
     private final ApiKeyService apiKeyService;
 
     @PostMapping(path = "/", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
-    public WebResponse<ApiKeyResponse> create(@RequestBody CreateApiKeyRequest req, Authentication auth) {
+    public WebResponse<ApiKeyResponse> create(@Valid @RequestBody CreateApiKeyRequest req, Authentication auth) {
         ApiKeyResponse response = apiKeyService.create(req, auth);
+        return WebResponse.<ApiKeyResponse>builder().data(response).build();
+    }
+
+    @PostMapping(path = "/rotate", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    public WebResponse<ApiKeyResponse> rotate(@Valid @RequestBody CreateApiKeyRequest req, Principal principal) {
+        ApiKeyResponse response = apiKeyService.rotate(req, principal);
         return WebResponse.<ApiKeyResponse>builder().data(response).build();
     }
 

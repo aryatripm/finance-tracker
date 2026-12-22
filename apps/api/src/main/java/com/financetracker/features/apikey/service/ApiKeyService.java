@@ -53,26 +53,46 @@ public class ApiKeyService {
     public ApiKeyResponse create(CreateApiKeyRequest request, Authentication authentication) {
         validationService.validate(request);
 
-        User user = userRepository.findByUsername(authentication.getName()).orElseThrow();
+        User user = userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
 
         if (apiKeyRepository.existsByUserAndRevokedFalse(user)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User already has an active API key");
         }
 
+        return toApiKeyResponse(saveNewApiKey(user, request.getName()));
+    }
+
+    @Audited(entityName = "API_KEY", action = AuditAction.UPDATE)
+    @Transactional
+    public ApiKeyResponse rotate(CreateApiKeyRequest request, Principal principal) {
+        validationService.validate(request);
+
+        User user = userRepository.findByUsername(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+
+        apiKeyRepository.findByUserAndRevokedFalse(user).ifPresent(existing -> {
+            existing.setRevoked(true);
+            apiKeyRepository.save(existing);
+        });
+
+        return toApiKeyResponse(saveNewApiKey(user, request.getName()));
+    }
+
+    private ApiKey saveNewApiKey(User user, String name) {
         String key = generateKey();
         ApiKey apiKey = ApiKey.builder()
                 .apiKey(key)
-                .name(request.getName())
+                .name(name.trim())
                 .revoked(false)
                 .user(user)
                 .build();
-        ApiKey saved = apiKeyRepository.save(apiKey);
-
-        return ApiKeyResponse.builder().apiKey(saved.getApiKey()).name(saved.getName()).build();
+        return apiKeyRepository.save(apiKey);
     }
 
-    public ApiKeyResponse get(Principal user) {
-        User currentUser = (User) ((UsernamePasswordAuthenticationToken) user).getPrincipal();
+    public ApiKeyResponse get(Principal principal) {
+        User currentUser = userRepository.findByUsername(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
 
         ApiKey apiKey = apiKeyRepository.findByUserAndRevokedFalse(currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Api Key not found"));
@@ -109,7 +129,8 @@ public class ApiKeyService {
         ApiKey apiKey = apiKeyRepository.findByApiKey(apiKeyValue)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Api Key not found"));
 
-        User currentUser = (User) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
+        User currentUser = userRepository.findByUsername(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
 
         if (!apiKey.getUser().getId().equals(currentUser.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to access this api key");

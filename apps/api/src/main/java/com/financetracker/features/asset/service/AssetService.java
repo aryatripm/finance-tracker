@@ -1,8 +1,10 @@
 package com.financetracker.features.asset.service;
 
+import com.financetracker.features.asset.marketdata.MarketDataRouterService;
+import com.financetracker.features.asset.marketdata.MarketQuoteRequest;
+import com.financetracker.features.asset.marketdata.MarketQuoteResult;
 import com.financetracker.features.asset.model.*;
 import com.financetracker.features.asset.repository.AssetRepository;
-import com.financetracker.features.user.model.User;
 import com.financetracker.features.user.repository.UserRepository;
 import com.financetracker.util.QueryHelper;
 import com.financetracker.util.ValidationService;
@@ -20,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.Principal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,7 +38,7 @@ public class AssetService {
     private final AssetRepository assetRepository;
     private final UserRepository userRepository;
     private final QueryHelper<Asset> queryHelper;
-    private final AlphaVantageService alphaVantageService;
+    private final MarketDataRouterService marketDataRouterService;
 
     @Audited(entityName = "ASSET", action = AuditAction.CREATE)
     public AssetResponse create(CreateAssetRequest request, Principal principal) {
@@ -54,6 +58,8 @@ public class AssetService {
                 .currency(request.getCurrency() != null && !request.getCurrency().isBlank() ? request.getCurrency() : "IDR")
                 .purchaseDate(request.getPurchaseDate())
                 .notes(request.getNotes())
+                .priceProvider("manual")
+                .lastPriceSyncedAt(OffsetDateTime.now(ZoneOffset.UTC))
                 .user(user)
                 .build();
 
@@ -116,7 +122,11 @@ public class AssetService {
         if (request.getSymbol() != null) asset.setSymbol(request.getSymbol());
         if (request.getQuantity() != null) asset.setQuantity(request.getQuantity());
         if (request.getPurchasePrice() != null) asset.setPurchasePrice(request.getPurchasePrice());
-        if (request.getCurrentPrice() != null) asset.setCurrentPrice(request.getCurrentPrice());
+        if (request.getCurrentPrice() != null) {
+            asset.setCurrentPrice(request.getCurrentPrice());
+            asset.setPriceProvider("manual");
+            asset.setLastPriceSyncedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        }
         if (request.getCurrency() != null && !request.getCurrency().isBlank()) asset.setCurrency(request.getCurrency());
         if (request.getPurchaseDate() != null) asset.setPurchaseDate(request.getPurchaseDate());
         if (request.getNotes() != null) asset.setNotes(request.getNotes());
@@ -186,12 +196,86 @@ public class AssetService {
 
         breakdown.sort(Comparator.comparing(b -> b.getType().name()));
 
+        List<String> currencies = assets.stream()
+                .map(asset -> asset.getCurrency() != null && !asset.getCurrency().isBlank()
+                        ? asset.getCurrency().trim().toUpperCase()
+                        : "IDR")
+                .distinct()
+                .sorted()
+                .toList();
+
         return AssetSummaryResponse.builder()
                 .totalCost(totalCost)
                 .totalValue(totalValue)
                 .totalProfitLoss(totalPnl)
                 .totalProfitLossPercentage(totalPnlPct)
+                .currencies(currencies)
+                .hasMixedCurrencies(currencies.size() > 1)
                 .breakdown(breakdown)
+                .build();
+    }
+
+    /**
+     * Explicitly refreshes current market prices for all eligible symbol-bearing assets owned by the user
+     * via the modular {@link MarketDataRouterService}.
+     */
+    @Audited(entityName = "ASSET", action = AuditAction.UPDATE)
+    @Transactional
+    public AssetPriceRefreshResponse refreshPrices(Principal principal, boolean forceRefresh) {
+        var user = userRepository.findByUsername(principal.getName()).orElseThrow(
+                () -> new ResponseStatusException(NOT_FOUND, "User not found")
+        );
+
+        List<Asset> assets = assetRepository.findAllByUser_Id(user.getId());
+        int totalEligible = 0;
+        int updatedCount = 0;
+        int unchangedCount = 0;
+        int skippedCount = 0;
+        Set<String> providersUsed = new LinkedHashSet<>();
+        List<AssetResponse> updatedAssets = new ArrayList<>();
+
+        for (Asset asset : assets) {
+            if (asset.getSymbol() == null || asset.getSymbol().isBlank()) {
+                continue;
+            }
+            totalEligible++;
+
+            Optional<MarketQuoteResult> quoteOpt = marketDataRouterService.resolveQuote(
+                    new MarketQuoteRequest(asset.getType(), asset.getSymbol(), asset.getCurrency()),
+                    forceRefresh
+            );
+            if (quoteOpt.isEmpty() || quoteOpt.get().price() == null) {
+                skippedCount++;
+                continue;
+            }
+
+            MarketQuoteResult quote = quoteOpt.get();
+            providersUsed.add(quote.providerId());
+            OffsetDateTime syncTime = quote.fetchedAt() != null ? quote.fetchedAt() : OffsetDateTime.now(ZoneOffset.UTC);
+
+            boolean priceChanged = asset.getCurrentPrice() == null || quote.price().compareTo(asset.getCurrentPrice()) != 0;
+            boolean providerChanged = !Objects.equals(quote.providerId(), asset.getPriceProvider());
+
+            asset.setLastPriceSyncedAt(syncTime);
+            if (priceChanged || providerChanged) {
+                asset.setCurrentPrice(quote.price());
+                asset.setPriceProvider(quote.providerId());
+                assetRepository.save(asset);
+                updatedAssets.add(toAssetResponse(asset));
+                updatedCount++;
+            } else {
+                assetRepository.save(asset);
+                unchangedCount++;
+            }
+        }
+
+        return AssetPriceRefreshResponse.builder()
+                .totalEligible(totalEligible)
+                .updatedCount(updatedCount)
+                .unchangedCount(unchangedCount)
+                .skippedCount(skippedCount)
+                .providersUsed(new ArrayList<>(providersUsed))
+                .updatedAssets(updatedAssets)
                 .build();
     }
 
@@ -204,26 +288,6 @@ public class AssetService {
     }
 
     private AssetResponse toAssetResponse(Asset asset) {
-        // try to fetch live price when symbol present and update stored currentPrice
-        try {
-            if (asset.getSymbol() != null && !asset.getSymbol().isBlank()) {
-                BigDecimal live = alphaVantageService.fetchCurrentPrice(asset.getType(), asset.getSymbol(), asset.getCurrency());
-                if (live != null) {
-                    BigDecimal existing = asset.getCurrentPrice();
-                    if (existing == null || live.equals(BigDecimal.ZERO) || live.compareTo(existing) != 0) {
-                        asset.setCurrentPrice(live);
-                        try {
-                            assetRepository.save(asset);
-                        } catch (Exception e) {
-                            log.warn("Failed to persist updated currentPrice for asset {}: {}", asset.getId(), e.getMessage());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Failed to fetch live price for asset {}: {}", asset.getId(), e.getMessage());
-        }
-
         BigDecimal totalCost = cost(asset);
         BigDecimal totalValue = value(asset);
         BigDecimal profitLoss = totalValue.subtract(totalCost);
@@ -242,6 +306,8 @@ public class AssetService {
                 .currency(asset.getCurrency())
                 .purchaseDate(asset.getPurchaseDate())
                 .notes(asset.getNotes())
+                .priceProvider(asset.getPriceProvider())
+                .lastPriceSyncedAt(asset.getLastPriceSyncedAt())
                 .totalCost(totalCost)
                 .totalValue(totalValue)
                 .profitLoss(profitLoss)

@@ -117,9 +117,8 @@ public class DatabaseSeeder {
                         .permissions(new HashSet<>(List.of(CREATE, READ, UPDATE, DELETE))).build());
             }
 
-            if (m.getModuleGroup() == null) continue;
-
-            if (m.getModuleGroup().getName().equalsIgnoreCase("FINANCIAL")) {
+            if (m.getName().equalsIgnoreCase("WEBHOOK")
+                    || (m.getModuleGroup() != null && m.getModuleGroup().getName().equalsIgnoreCase("FINANCIAL"))) {
                 financialPermissions.add(RoleModulePermissions.builder().role(financialRole).module(m)
                         .permissions(new HashSet<>(List.of(CREATE, READ, UPDATE, DELETE))).build());
             }

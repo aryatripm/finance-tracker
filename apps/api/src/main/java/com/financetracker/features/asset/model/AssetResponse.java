@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Date;
 
 @Data
@@ -24,6 +25,8 @@ public class AssetResponse {
     private String currency;
     private LocalDate purchaseDate;
     private String notes;
+    private String priceProvider;
+    private OffsetDateTime lastPriceSyncedAt;
 
     // computed
     private BigDecimal totalCost;

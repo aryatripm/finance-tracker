@@ -1,6 +1,9 @@
 package com.financetracker.features.asset.service;
 
 import com.financetracker.BaseIntegrationTest;
+import com.financetracker.features.asset.marketdata.MarketDataRouterService;
+import com.financetracker.features.asset.marketdata.MarketQuoteRequest;
+import com.financetracker.features.asset.marketdata.MarketQuoteResult;
 import com.financetracker.features.asset.model.AssetType;
 import com.financetracker.features.asset.model.CreateAssetRequest;
 import com.financetracker.features.asset.model.UpdateAssetRequest;
@@ -11,17 +14,22 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.*;
 
 @Transactional
 class AssetServiceTest extends BaseIntegrationTest {
@@ -34,6 +42,9 @@ class AssetServiceTest extends BaseIntegrationTest {
 
     @Autowired
     private AssetRepository assetRepository;
+
+    @MockitoBean
+    private MarketDataRouterService marketDataRouterService;
 
     private Principal principal;
     private User testUser;
@@ -186,5 +197,63 @@ class AssetServiceTest extends BaseIntegrationTest {
         assertEquals(new BigDecimal("2000"), summary.getTotalCost());
         assertEquals(new BigDecimal("2000"), summary.getTotalValue());
         assertEquals(BigDecimal.ZERO.setScale(4), summary.getTotalProfitLossPercentage());
+        assertFalse(summary.isHasMixedCurrencies());
+        assertEquals(java.util.List.of("IDR"), summary.getCurrencies());
+    }
+
+    @Test
+    void testGetSummaryDetectsMixedCurrencies() {
+        assetService.create(CreateAssetRequest.builder()
+                .name("Cash IDR")
+                .type(AssetType.CASH)
+                .quantity(BigDecimal.ONE)
+                .purchasePrice(new BigDecimal("1000000"))
+                .currency("IDR")
+                .build(), principal);
+
+        assetService.create(CreateAssetRequest.builder()
+                .name("Bitcoin USD")
+                .type(AssetType.CRYPTO)
+                .symbol("BTC/USD")
+                .quantity(BigDecimal.ONE)
+                .purchasePrice(new BigDecimal("50000"))
+                .currency("USD")
+                .build(), principal);
+
+        var summary = assetService.getSummary(principal);
+
+        assertTrue(summary.isHasMixedCurrencies());
+        assertEquals(java.util.List.of("IDR", "USD"), summary.getCurrencies());
+    }
+
+    @Test
+    void testListDoesNotTriggerExternalMarketCallsAndRefreshPricesUpdatesAssets() {
+        assetService.create(CreateAssetRequest.builder()
+                .name("Bitcoin")
+                .type(AssetType.CRYPTO)
+                .symbol("BTC/USD")
+                .quantity(new BigDecimal("0.5"))
+                .purchasePrice(new BigDecimal("50000.00"))
+                .currency("USD")
+                .build(), principal);
+
+        assetService.list(0, 10, "", "id desc", principal);
+        verify(marketDataRouterService, never()).resolveQuote(any(), anyBoolean());
+
+        when(marketDataRouterService.resolveQuote(any(MarketQuoteRequest.class), eq(true)))
+                .thenReturn(Optional.of(new MarketQuoteResult(
+                        new BigDecimal("92000.00"),
+                        "alphavantage",
+                        "BTC/USD",
+                        OffsetDateTime.now(ZoneOffset.UTC)
+                )));
+
+        var refreshResult = assetService.refreshPrices(principal, true);
+
+        assertEquals(1, refreshResult.getTotalEligible());
+        assertEquals(1, refreshResult.getUpdatedCount());
+        assertEquals(java.util.List.of("alphavantage"), refreshResult.getProvidersUsed());
+        assertEquals(new BigDecimal("92000.00"), refreshResult.getUpdatedAssets().get(0).getCurrentPrice());
+        assertEquals("alphavantage", refreshResult.getUpdatedAssets().get(0).getPriceProvider());
     }
 }

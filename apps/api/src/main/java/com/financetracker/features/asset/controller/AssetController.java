@@ -75,4 +75,13 @@ public class AssetController {
         AssetSummaryResponse response = assetService.getSummary(user);
         return WebResponse.<AssetSummaryResponse>builder().data(response).build();
     }
+
+    @PreAuthorize("hasAuthority('ASSETS_UPDATE') or hasRole('ADMIN')")
+    @PostMapping(path = "/refresh-prices", produces = MediaType.APPLICATION_JSON_VALUE)
+    public WebResponse<AssetPriceRefreshResponse> refreshPrices(
+            @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
+            Principal user) {
+        AssetPriceRefreshResponse response = assetService.refreshPrices(user, force);
+        return WebResponse.<AssetPriceRefreshResponse>builder().data(response).build();
+    }
 }

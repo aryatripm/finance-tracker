@@ -93,5 +93,16 @@ class ApiKeyControllerTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data[0].name").value("my-api-key-2"));
+
+        // Rotate key
+        CreateApiKeyRequest rotateReq = new CreateApiKeyRequest();
+        rotateReq.setName("rotated-key");
+        mockMvc.perform(post("/api/v1/api-keys/rotate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(rotateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("rotated-key"))
+                .andExpect(jsonPath("$.data.apiKey").exists());
     }
 }

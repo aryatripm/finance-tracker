@@ -13,6 +13,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 @Data
 @Builder
@@ -60,6 +61,12 @@ public class Asset extends Auditable<String> {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    @Column(name = "price_provider", length = 50)
+    private String priceProvider;
+
+    @Column(name = "last_price_synced_at")
+    private OffsetDateTime lastPriceSyncedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

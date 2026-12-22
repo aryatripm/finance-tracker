@@ -17,5 +17,8 @@ public class TransactionIntegrationLogResponse {
     private String sender;
     private String content;
     private String status;
+    private String integrationName;
+    private String source;
+    private Integer transactionId;
     private String userId;
 }

@@ -1,0 +1,3 @@
+ALTER TABLE assets
+    ADD COLUMN IF NOT EXISTS price_provider VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS last_price_synced_at TIMESTAMPTZ;

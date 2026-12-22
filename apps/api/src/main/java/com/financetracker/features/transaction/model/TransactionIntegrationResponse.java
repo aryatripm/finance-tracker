@@ -1,6 +1,5 @@
 package com.financetracker.features.transaction.model;
 
-import com.financetracker.features.user.model.UserResponse;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,7 +14,13 @@ import java.time.LocalDateTime;
 public class TransactionIntegrationResponse {
     private Integer id;
     private String integrationName;
+    private String channel;
+    private String displayName;
     private String status;
+    private String verificationUrl;
+    private String lastErrorMessage;
     private LocalDateTime integrationDate;
+    private LocalDateTime lastSyncedAt;
+    private Integer syncedCount;
     private String userId;
 }

@@ -15,6 +15,9 @@ public class TransactionOverviewResponse {
     private Integer totalTodayTransactions;
     private String totalTodayIncome;
     private String totalTodayExpense;
+    private Integer yesterdayTransactions;
+    private String yesterdayIncome;
+    private String yesterdayExpense;
     private List<TransactionCount> lastSevenDaysTransactionCount;
     private List<TransactionCount> lastFourWeeksTransactionCount;
     private List<TransactionCount> lastTwelveMonthsTransactionCount;

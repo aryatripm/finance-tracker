@@ -29,7 +29,10 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        String path = request.getServletPath();
+        String servletPath = request.getServletPath();
+        final String path = (servletPath == null || servletPath.isEmpty())
+                ? request.getRequestURI()
+                : servletPath;
         // Skip auth endpoints
         if (path.contains("/api/v1/auth")) {
             filterChain.doFilter(request, response);

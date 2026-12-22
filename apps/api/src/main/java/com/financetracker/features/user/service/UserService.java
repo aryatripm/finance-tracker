@@ -58,14 +58,21 @@ public class UserService {
 
     @Audited(entityName = "USER", action = AuditAction.CREATE)
     public void register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
+        String normalizedUsername = request.getUsername().trim().replaceAll("\\s+", "").toLowerCase();
+        if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username already registered");
+        }
+        String normalizedEmail = request.getEmail() != null && !request.getEmail().isBlank()
+                ? request.getEmail().trim().toLowerCase()
+                : null;
+        if (normalizedEmail != null && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email already registered");
         }
         Role adminRole = roleRepository.findByName("ADMIN").orElseThrow();
         var user = User.builder()
                 .id(UUID.randomUUID())
-                .username(request.getUsername())
-                .email(request.getEmail())
+                .username(normalizedUsername)
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .roles(new HashSet<>(Set.of(adminRole)))
                 .build();

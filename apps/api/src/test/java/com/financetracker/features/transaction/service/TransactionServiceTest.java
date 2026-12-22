@@ -4,6 +4,7 @@ import com.financetracker.BaseIntegrationTest;
 import com.financetracker.features.role.model.Role;
 import com.financetracker.features.role.repository.RoleRepository;
 import com.financetracker.features.transaction.model.*;
+import com.financetracker.features.transaction.repository.RecurringTransactionRepository;
 import com.financetracker.features.transaction.repository.TransactionCategoryRepository;
 import com.financetracker.features.transaction.repository.TransactionRepository;
 import com.financetracker.features.user.model.User;
@@ -40,6 +41,9 @@ class TransactionServiceTest extends BaseIntegrationTest {
 
     @Autowired
     private TransactionRepository transactionRepository;
+
+    @Autowired
+    private RecurringTransactionRepository recurringTransactionRepository;
 
     private User testUser;
     private User otherUser;
@@ -253,6 +257,35 @@ class TransactionServiceTest extends BaseIntegrationTest {
     }
 
     @Test
+    void testCreateBulkWithZeroCategoryIdTreatedAsUncategorized() {
+        CreateBulkTransactionRequest bulkRequest = CreateBulkTransactionRequest.builder()
+                .transactions(java.util.List.of(
+                        CreateTransactionRequest.builder()
+                                .amount("50000.00")
+                                .description("Uncategorized Transfer")
+                                .date(LocalDate.now())
+                                .type("EXPENSE")
+                                .categoryId(0)
+                                .build(),
+                        CreateTransactionRequest.builder()
+                                .amount("75000.00")
+                                .description("Lunch")
+                                .date(LocalDate.now())
+                                .type("EXPENSE")
+                                .categoryId(testCategory.getId())
+                                .build()
+                ))
+                .build();
+
+        java.util.List<TransactionResponse> responses = transactionService.createBulk(bulkRequest, principal);
+
+        assertEquals(2, responses.size());
+        assertNull(responses.get(0).getCategory(), "Item with categoryId=0 should be treated as uncategorized (null)");
+        assertNotNull(responses.get(1).getCategory());
+        assertEquals(testCategory.getId(), responses.get(1).getCategory().getId());
+    }
+
+    @Test
     void testCreateBulkForbiddenCategory() {
         TransactionCategory otherCategory = categoryRepository.save(TransactionCategory.builder()
                 .name("Secret")
@@ -304,5 +337,103 @@ class TransactionServiceTest extends BaseIntegrationTest {
             assertEquals(2, overview.getTotalTodayTransactions());
             assertEquals("40000.00", overview.getTotalTodayExpense());
         });
+    }
+
+    @Test
+    void testGetOverviewCalculatesYesterdayMetrics() {
+        LocalDate yesterday = LocalDate.now().minusDays(1);
+        transactionRepository.save(Transaction.builder()
+                .description("Yesterday Salary")
+                .amount(new BigDecimal("100000.00"))
+                .type(TransactionType.INCOME)
+                .date(yesterday)
+                .category(testCategory)
+                .user(testUser)
+                .build());
+        transactionRepository.save(Transaction.builder()
+                .description("Yesterday Coffee")
+                .amount(new BigDecimal("25000.00"))
+                .type(TransactionType.EXPENSE)
+                .date(yesterday)
+                .category(testCategory)
+                .user(testUser)
+                .build());
+
+        TransactionOverviewResponse overview = transactionService.getOverview(principal);
+
+        assertEquals(2, overview.getYesterdayTransactions());
+        assertEquals("100000.00", overview.getYesterdayIncome());
+        assertEquals("25000.00", overview.getYesterdayExpense());
+    }
+
+    @Test
+    void testCreateTransaction_ForbiddenRecurringOwnedByOtherUser() {
+        RecurringTransaction otherRecurring = recurringTransactionRepository.save(RecurringTransaction.builder()
+                .name("Other Rent")
+                .period(RecurrencePeriod.MONTHLY)
+                .frequency(1)
+                .startDate(LocalDate.now())
+                .user(otherUser)
+                .build());
+
+        CreateTransactionRequest request = CreateTransactionRequest.builder()
+                .amount("100.00")
+                .description("Rent")
+                .date(LocalDate.now())
+                .type("EXPENSE")
+                .recurringId(otherRecurring.getId())
+                .build();
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                transactionService.create(request, principal)
+        );
+        assertEquals(403, ex.getStatusCode().value());
+    }
+
+    @Test
+    void testUpdateTransaction_ForbiddenCategoryAndRecurringOwnedByOtherUser() {
+        Transaction existing = transactionRepository.save(Transaction.builder()
+                .amount(new BigDecimal("100.00"))
+                .description("Lunch")
+                .date(LocalDate.now())
+                .type(TransactionType.EXPENSE)
+                .category(testCategory)
+                .user(testUser)
+                .build());
+
+        TransactionCategory otherCategory = categoryRepository.save(TransactionCategory.builder()
+                .name("Other Secret")
+                .user(otherUser)
+                .build());
+
+        RecurringTransaction otherRecurring = recurringTransactionRepository.save(RecurringTransaction.builder()
+                .name("Other Sub")
+                .period(RecurrencePeriod.MONTHLY)
+                .frequency(1)
+                .startDate(LocalDate.now())
+                .user(otherUser)
+                .build());
+
+        ResponseStatusException catEx = assertThrows(ResponseStatusException.class, () ->
+                transactionService.update(existing.getId(), UpdateTransactionRequest.builder()
+                        .description("Lunch")
+                        .amount("100.00")
+                        .type("EXPENSE")
+                        .date(LocalDate.now())
+                        .categoryId(otherCategory.getId())
+                        .build(), principal)
+        );
+        assertEquals(403, catEx.getStatusCode().value());
+
+        ResponseStatusException recEx = assertThrows(ResponseStatusException.class, () ->
+                transactionService.update(existing.getId(), UpdateTransactionRequest.builder()
+                        .description("Lunch")
+                        .amount("100.00")
+                        .type("EXPENSE")
+                        .date(LocalDate.now())
+                        .recurringId(otherRecurring.getId())
+                        .build(), principal)
+        );
+        assertEquals(403, recEx.getStatusCode().value());
     }
 }

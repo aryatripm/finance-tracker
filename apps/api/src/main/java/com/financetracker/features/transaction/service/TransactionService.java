@@ -48,6 +48,32 @@ public class TransactionService {
     private final QueryHelper<Transaction> queryHelper;
     private final BankStatementParserService bankStatementParserService;
     private final TransactionCategoryMatchingService transactionCategoryMatchingService;
+    private final TransactionIntegrationService transactionIntegrationService;
+    private final TransactionIntegrationLogService transactionIntegrationLogService;
+
+    private TransactionCategory resolveOwnedCategory(Integer categoryId, User user) {
+        if (categoryId == null || categoryId <= 0) {
+            return null;
+        }
+        TransactionCategory category = transactionCategoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Category not found"));
+        if (category.getUser() != null && !category.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this category");
+        }
+        return category;
+    }
+
+    private RecurringTransaction resolveOwnedRecurring(Integer recurringId, User user) {
+        if (recurringId == null || recurringId <= 0) {
+            return null;
+        }
+        RecurringTransaction recurring = recurringTransactionRepository.findById(recurringId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Recurring Transaction not found"));
+        if (recurring.getUser() != null && !recurring.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this recurring transaction");
+        }
+        return recurring;
+    }
 
     @com.financetracker.features.audit.aspect.Audited(entityName = "TRANSACTION", action = com.financetracker.features.audit.model.AuditAction.CREATE)
     public TransactionResponse create(CreateTransactionRequest request, Principal principal) {
@@ -57,24 +83,12 @@ public class TransactionService {
                 () -> new ResponseStatusException(NOT_FOUND, "User not found")
         );
 
-        TransactionCategory category = null;
-        if (request.getCategoryId() != null) {
-            category = transactionCategoryRepository.findById(request.getCategoryId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Category not found")
-            );
-            if (category.getUser() != null && !category.getUser().getId().equals(user.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this category");
-            }
-        } else {
+        TransactionCategory category = resolveOwnedCategory(request.getCategoryId(), user);
+        if (category == null) {
             category = transactionCategoryMatchingService.findMatchingCategory(user, request.getDescription()).orElse(null);
         }
 
-        RecurringTransaction recurring = null;
-        if (request.getRecurringId() != null) {
-            recurring = recurringTransactionRepository.findById(request.getRecurringId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Recurring Transaction not found")
-            );
-        }
+        RecurringTransaction recurring = resolveOwnedRecurring(request.getRecurringId(), user);
 
         try {
             TransactionType.valueOf(request.getType());
@@ -108,15 +122,7 @@ public class TransactionService {
         List<Transaction> transactions = new ArrayList<>();
 
         request.getTransactions().forEach(createTransactionRequest -> {
-            TransactionCategory category = null;
-            if (createTransactionRequest.getCategoryId() != null) {
-                category = transactionCategoryRepository.findById(createTransactionRequest.getCategoryId()).orElseThrow(
-                        () -> new ResponseStatusException(NOT_FOUND, "Category not found")
-                );
-                if (category.getUser() != null && !category.getUser().getId().equals(user.getId())) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this category");
-                }
-            }
+            TransactionCategory category = resolveOwnedCategory(createTransactionRequest.getCategoryId(), user);
 
             try {
                 TransactionType.valueOf(createTransactionRequest.getType());
@@ -160,16 +166,29 @@ public class TransactionService {
     public TransactionOverviewResponse getOverview(Principal user) {
         String username = user.getName();
         User currentUser = userRepository.findByUsername(username).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        LocalDate currentMonthStart = LocalDate.now().withDayOfMonth(1);
+        LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
+        LocalDate currentMonthStart = today.withDayOfMonth(1);
         LocalDate currentMonthEnd = currentMonthStart.plusMonths(1).minusDays(1);
 
-        var totalTodayTransactions = transactionRepository.countByDateAndUser_Id(LocalDate.now(), currentUser.getId());
-        var totalTodayTransaction = transactionRepository.findByDateAndUser_Id(LocalDate.now(), currentUser.getId());
+        var totalTodayTransactions = transactionRepository.countByDateAndUser_Id(today, currentUser.getId());
+        var totalTodayTransaction = transactionRepository.findByDateAndUser_Id(today, currentUser.getId());
         var totalTodayIncome = totalTodayTransaction.stream()
                 .filter(t -> t.getType() == TransactionType.INCOME)
                 .map(Transaction::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var totalTodayExpense = totalTodayTransaction.stream()
+                .filter(t -> t.getType() == TransactionType.EXPENSE)
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        var yesterdayTransactionList = transactionRepository.findByDateAndUser_Id(yesterday, currentUser.getId());
+        var yesterdayTransactions = yesterdayTransactionList.size();
+        var yesterdayIncome = yesterdayTransactionList.stream()
+                .filter(t -> t.getType() == TransactionType.INCOME)
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var yesterdayExpense = yesterdayTransactionList.stream()
                 .filter(t -> t.getType() == TransactionType.EXPENSE)
                 .map(Transaction::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -217,6 +236,9 @@ public class TransactionService {
                 .totalTodayTransactions(totalTodayTransactions)
                 .totalTodayExpense(totalTodayExpense.toPlainString())
                 .totalTodayIncome(totalTodayIncome.toPlainString())
+                .yesterdayTransactions(yesterdayTransactions)
+                .yesterdayIncome(yesterdayIncome.toPlainString())
+                .yesterdayExpense(yesterdayExpense.toPlainString())
                 .lastSevenDaysTransactionCount(transactionRepository.getLastSevenDaysTransactionCount(currentUser.getId()))
                 .lastFourWeeksTransactionCount(transactionRepository.getLastFourWeeksTransactionCount(currentUser.getId()))
                 .lastTwelveMonthsTransactionCount(transactionRepository.getLastTwelveMonthTransactionCount(currentUser.getId()))
@@ -283,22 +305,8 @@ public class TransactionService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid transaction type");
             }
         }
-        if (request.getCategoryId() != null) {
-            var category = transactionCategoryRepository.findById(request.getCategoryId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Category not found")
-            );
-            transaction.setCategory(category);
-        } else {
-            transaction.setCategory(null);
-        }
-        if (request.getRecurringId() != null) {
-            var recurring = recurringTransactionRepository.findById(request.getRecurringId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Recurring Transaction not found")
-            );
-            transaction.setRecurringTransaction(recurring);
-        } else {
-            transaction.setRecurringTransaction(null);
-        }
+        transaction.setCategory(resolveOwnedCategory(request.getCategoryId(), currentUser));
+        transaction.setRecurringTransaction(resolveOwnedRecurring(request.getRecurringId(), currentUser));
 
         transactionRepository.save(transaction);
 
@@ -330,15 +338,7 @@ public class TransactionService {
         );
 
         // If category is provided, ensure it exists and belongs to the user (or is global if applicable)
-        TransactionCategory category = null;
-        if (request.getCategoryId() != null) {
-            category = transactionCategoryRepository.findById(request.getCategoryId()).orElseThrow(
-                    () -> new ResponseStatusException(NOT_FOUND, "Category not found")
-            );
-            if (category.getUser() != null && !category.getUser().getId().equals(currentUser.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to use this category");
-            }
-        }
+        TransactionCategory category = resolveOwnedCategory(request.getCategoryId(), currentUser);
 
         List<Transaction> transactions = transactionRepository.findAllByIdInAndUser_Id(request.getTransactionIds(), currentUser.getId());
 
@@ -437,21 +437,117 @@ public class TransactionService {
                 () -> new ResponseStatusException(NOT_FOUND, "User not found")
         );
 
+        String sourceLabel = (request.getSource() != null && !request.getSource().isBlank())
+                ? request.getSource().trim()
+                : "Webhook / iOS Shortcut";
+        String integrationName = "WEBHOOK-SHORTCUT";
+
+        if (transactionIntegrationService.isIntegrationPaused(user, integrationName)) {
+            transactionIntegrationLogService.recordLog(
+                    user,
+                    sourceLabel,
+                    "Skipped webhook transaction (" + request.getDescription() + ") while integration is paused.",
+                    "SKIPPED",
+                    integrationName,
+                    "WEBHOOK_SHORTCUT",
+                    null
+            );
+            return WebhookResponse.builder()
+                    .status("SKIPPED")
+                    .message("Webhook integration is currently paused.")
+                    .build();
+        }
+
+        BigDecimal parsedAmount;
+        try {
+            parsedAmount = new BigDecimal(request.getAmount().trim());
+            if (parsedAmount.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Amount must be greater than zero");
+            }
+        } catch (Exception e) {
+            transactionIntegrationLogService.recordLog(
+                    user,
+                    sourceLabel,
+                    "Invalid webhook amount '" + request.getAmount() + "' for '" + request.getDescription() + "'",
+                    "FAILED",
+                    integrationName,
+                    "WEBHOOK_SHORTCUT",
+                    null
+            );
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid amount: must be a positive number");
+        }
+
+        LocalDate parsedDate;
+        try {
+            parsedDate = LocalDate.parse(request.getDate().trim());
+        } catch (Exception e) {
+            transactionIntegrationLogService.recordLog(
+                    user,
+                    sourceLabel,
+                    "Invalid webhook date '" + request.getDate() + "' (expected yyyy-MM-dd)",
+                    "FAILED",
+                    integrationName,
+                    "WEBHOOK_SHORTCUT",
+                    null
+            );
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid date format. Expected yyyy-MM-dd");
+        }
+
+        TransactionType txType = TransactionType.EXPENSE;
+        if (request.getType() != null && !request.getType().isBlank()) {
+            try {
+                txType = TransactionType.valueOf(request.getType().trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                transactionIntegrationLogService.recordLog(
+                        user,
+                        sourceLabel,
+                        "Invalid transaction type '" + request.getType() + "' (expected EXPENSE or INCOME)",
+                        "FAILED",
+                        integrationName,
+                        "WEBHOOK_SHORTCUT",
+                        null
+                );
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid transaction type. Expected EXPENSE or INCOME");
+            }
+        }
+
         var category = transactionCategoryMatchingService.findMatchingCategory(user, request.getDescription()).orElse(null);
 
         var transaction = Transaction.builder()
-                .amount(new BigDecimal(request.getAmount()))
-                .description(request.getDescription())
-                .date(LocalDate.parse(request.getDate()))
-                .type(TransactionType.EXPENSE)
+                .amount(parsedAmount)
+                .description(request.getDescription().trim())
+                .date(parsedDate)
+                .type(txType)
                 .category(category)
                 .user(user)
                 .build();
 
-        transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+
+        transactionIntegrationService.upsertIntegration(
+                user,
+                integrationName,
+                "WEBHOOK_SHORTCUT",
+                "iOS Shortcut & Webhook",
+                "ACTIVE",
+                null,
+                null,
+                true
+        );
+        transactionIntegrationLogService.recordLog(
+                user,
+                sourceLabel,
+                "Recorded " + txType.name() + " transaction: " + savedTransaction.getDescription()
+                        + " (" + savedTransaction.getAmount().toPlainString() + ")"
+                        + (category != null ? " [Category: " + category.getName() + "]" : ""),
+                "SUCCESS",
+                integrationName,
+                "WEBHOOK_SHORTCUT",
+                savedTransaction.getId()
+        );
 
         return WebhookResponse.builder()
-                .message(transaction.getDescription()+"|"+transaction.getAmount().toPlainString()+"|"+transaction.getDate().toString())
+                .message(savedTransaction.getDescription() + "|" + savedTransaction.getAmount().toPlainString() + "|" + savedTransaction.getDate().toString())
                 .status("Transaction created successfully")
                 .build();
     }

@@ -17,6 +17,8 @@ public class AssetSummaryResponse {
     private BigDecimal totalValue;
     private BigDecimal totalProfitLoss;
     private BigDecimal totalProfitLossPercentage;
+    private List<String> currencies;
+    private boolean hasMixedCurrencies;
     private List<AssetTypeBreakdown> breakdown;
 
     @Data

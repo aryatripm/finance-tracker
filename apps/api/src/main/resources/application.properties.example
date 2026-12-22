@@ -1,4 +1,5 @@
 spring.application.name=finance-tracker-api
+spring.config.import=optional:file:.env[.properties],optional:file:apps/api/.env[.properties]
 
 server.port=${SERVER_PORT:3001}
 
@@ -27,6 +28,17 @@ application.file.chunk-size=${FILE_CHUNK_SIZE:5242880}
 application.stock-market-api=${ALPHA_VANTAGE_API_KEY:}
 application.stock-market-api-url=https://www.alphavantage.co/query
 
+# Modular Market Data Providers & Routing
+application.market-data.enabled=${MARKET_DATA_ENABLED:true}
+application.market-data.cache-ttl-seconds=${MARKET_DATA_CACHE_TTL_SECONDS:300}
+application.market-data.http-timeout-millis=${MARKET_DATA_HTTP_TIMEOUT_MS:5000}
+application.market-data.default-order=${MARKET_DATA_DEFAULT_ORDER:alphavantage}
+application.market-data.routes.CRYPTO=${MARKET_DATA_ROUTES_CRYPTO:alphavantage}
+application.market-data.routes.FOREX=${MARKET_DATA_ROUTES_FOREX:alphavantage}
+application.market-data.routes.STOCK=${MARKET_DATA_ROUTES_STOCK:alphavantage}
+application.market-data.alphavantage.enabled=${ALPHA_VANTAGE_ENABLED:true}
+application.market-data.alphavantage.stock-enabled=${ALPHA_VANTAGE_STOCK_ENABLED:false}
+
 # Cloudflare R2 Storage Configuration
 application.r2.endpoint=${R2_ENDPOINT:}
 application.r2.access-key-id=${R2_ACCESS_KEY_ID:}
@@ -36,3 +48,15 @@ application.r2.public-url=${R2_PUBLIC_URL:}
 application.r2.presigned-expiry-minutes=60
 application.r2.max-file-size=524288000
 application.r2.region=auto
+
+# Mail & Password Reset Configuration
+spring.mail.host=${MAIL_HOST:}
+spring.mail.port=${MAIL_PORT:587}
+spring.mail.username=${MAIL_USERNAME:}
+spring.mail.password=${MAIL_PASSWORD:}
+spring.mail.properties.mail.smtp.auth=${MAIL_SMTP_AUTH:true}
+spring.mail.properties.mail.smtp.starttls.enable=${MAIL_SMTP_STARTTLS:true}
+
+application.mail.from=${MAIL_FROM:noreply@localhost}
+application.frontend.base-url=${FRONTEND_URL:http://localhost:3000}
+application.security.password-reset.expiration-minutes=${PASSWORD_RESET_EXPIRATION_MINUTES:30}
