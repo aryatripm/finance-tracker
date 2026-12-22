@@ -45,7 +45,7 @@ cp apps/api/src/main/resources/application.properties.example \
    apps/api/src/main/resources/application.properties
 ```
 
-Update the database connection, JWT secret, CORS origins (`http://localhost:3000`), and optional R2 / AlphaVantage keys in your local config files (never commit secrets).
+Update the database connection, JWT secret, CORS origins (`http://localhost:3000`), and optional R2, AlphaVantage, and SMTP mail (`MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `FRONTEND_URL`) keys in your local config files (never commit secrets).
 
 ### 4. Start Development Servers
 
@@ -165,4 +165,4 @@ brew services start postgresql@15
 
 ---
 
-For more help, [open an issue](https://github.com/aryatripm/finance-tracker/issues/new) or see [`OVERVIEW.md`](../architecture/OVERVIEW.md).
+For more help, [open an issue](https://github.com/aryatripm/finance-tracker/issues/new), see [`OVERVIEW.md`](../architecture/OVERVIEW.md), or read the [Free Email Forwarding Workers Guide](EMAIL_FORWARDING_WORKERS.md) for setting up Cloudflare Email Workers / Postfix relays.

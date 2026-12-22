@@ -22,7 +22,7 @@ All protected endpoints require either:
   ```
 
 Public endpoints (no auth required):
-- `/api/v1/auth/**` (`/login`, `/register`, `/refresh-token`)
+- `/api/v1/auth/**` (`/login`, `/register`, `/refresh-token`, `/forgot-password`, `/reset-password`)
 - `/api/v1/files/preview/**`
 - `/api/v1/r2/preview/**`
 - `/error/**`
@@ -63,6 +63,8 @@ On validation or runtime errors, `GlobalExceptionHandler` returns `WebResponse<S
 | `POST` | `/auth/login` | Authenticate user and issue access + refresh tokens |
 | `POST` | `/auth/register` | Register a new user account |
 | `POST` | `/auth/refresh-token` | Issue a new access token from a valid refresh token |
+| `POST` | `/auth/forgot-password` | Request a password reset email link (anti-enumeration response) |
+| `POST` | `/auth/reset-password` | Reset user password using a single-use email reset token |
 | `POST` | `/auth/logout` | Invalidate current session token (Spring Security logout handler) |
 
 ### Profiles (`/api/v1/profiles`)
@@ -121,8 +123,10 @@ On validation or runtime errors, `GlobalExceptionHandler` returns `WebResponse<S
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/transactions/integrations/` | List transaction integrations (paginated) |
-| `GET` | `/transactions/integrations/logs/` | List integration execution logs (paginated) |
+| `GET` | `/transactions/integrations/` | List current user's transaction integrations (paginated, default sort `id desc`) |
+| `PATCH` | `/transactions/integrations/{id}/status` | Pause or activate an owned integration (`status`: `ACTIVE` or `PAUSED`) |
+| `DELETE` | `/transactions/integrations/{id}` | Soft-delete/disconnect an owned integration |
+| `GET` | `/transactions/integrations/logs/` | List current user's integration execution logs (paginated, default sort `id desc`) |
 
 ### Assets (`/api/v1/assets`)
 
@@ -133,14 +137,15 @@ On validation or runtime errors, `GlobalExceptionHandler` returns `WebResponse<S
 | `POST` | `/assets/` | Create a financial asset |
 | `PUT` | `/assets/{id}` | Update an asset |
 | `DELETE` | `/assets/{id}` | Delete an asset |
-| `GET` | `/assets/summary` | Get portfolio value, cost, and PnL summary by asset type |
+| `GET` | `/assets/summary` | Get portfolio value, cost, PnL summary, and currency breakdown by asset type |
+| `POST` | `/assets/refresh-prices` | Refresh current market prices for eligible symbol-bearing assets via configured market data providers (`force` query param, default `false`) |
 
 ### Webhooks (`/api/v1/webhook`)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/webhook/email-transaction` | Create transaction from parsed email webhook payload |
-| `POST` | `/webhook/email-forward` | Ingest forwarded bank notification email |
+| `POST` | `/webhook/email-transaction` | Create transaction from JSON webhook / iOS Shortcut (`date`, `description`, `amount`, optional `type` `EXPENSE`/`INCOME`, optional `source`) |
+| `POST` | `/webhook/email-forward` | Ingest forwarded bank notification or Gmail forwarding verification email (`rawContent`) |
 
 ### API Keys (`/api/v1/api-keys`)
 
@@ -148,7 +153,8 @@ On validation or runtime errors, `GlobalExceptionHandler` returns `WebResponse<S
 |--------|----------|-------------|
 | `GET` | `/api-keys/` | List user API keys (paginated) |
 | `GET` | `/api-keys/me` | Get active user API key |
-| `POST` | `/api-keys/` | Generate a new API key |
+| `POST` | `/api-keys/` | Generate a new API key (max 1 active key per user) |
+| `POST` | `/api-keys/rotate` | Atomically revoke active key and generate a replacement key |
 | `DELETE` | `/api-keys/` | Revoke an API key (`key` query param) |
 
 ### RBAC & Administration (`/api/v1/users`, `/roles`, `/modules`, `/module-groups`, `/menus`)

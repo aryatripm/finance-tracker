@@ -28,7 +28,7 @@ Track transactions, manage budgets, monitor cashflow, automate bank statement im
 | Daily Cashflow Heatmap & Charts | ✅ | ✅ | — |
 | Bank Statement Import (BCA PDF & Email) | ✅ | ✅ | — |
 | Financial Asset Tracking & Market Lookup | ✅ | ✅ | ✅ |
-| Email-Forwarding Webhook Integrations | — | ✅ | — |
+| Email-Forwarding & Shortcut Webhook Integrations | ✅ | ✅ | — |
 | Auth, RBAC (Users, Roles, Modules, Menus) & API Keys | ✅ | ✅ | ✅ |
 | Audit Logs & Server System Monitoring | ✅ | ✅ | — |
 | Chunked File Upload & Cloudflare R2 Storage | ✅ | ✅ | — |
